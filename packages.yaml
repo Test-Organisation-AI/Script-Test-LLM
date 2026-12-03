@@ -1,0 +1,476 @@
+schema: org-packages/v1
+packages:
+- id: PKG-AWS-BACKUP
+  name: backup-aws
+  package_type: Terraform module
+  provider: AWS
+  source_type: GitHub
+  source_url: https://github.com/Test-Organisation-AI/Script-Test-LLM/tree/Terraform-Modules/modules/aws/backup
+  version: 0.1.0
+  implements:
+  - PAT-029
+  - PAT-027
+  inputs_required:
+  - region
+  - business_platform
+  - environment
+  - name_component
+  - service_class
+  - kms_key_arn
+  - destination_vault_arn
+  - backup_service_role_arn
+  - restore_testing_role_arn
+  - restore_test_resource_type
+  - restore_test_resource_arns
+  - notification_topic_arn
+  - tags
+  owner: Sai Charan
+  status: Active
+- id: PKG-AWS-BASTION
+  name: bastion-aws
+  package_type: Terraform module
+  provider: AWS
+  source_type: GitHub
+  source_url: https://github.com/Test-Organisation-AI/Script-Test-LLM/tree/Terraform-Modules/modules/aws/bastion
+  version: 0.1.0
+  implements:
+  - PAT-001
+  - PAT-002
+  - PAT-003
+  - PAT-004
+  - PAT-005
+  - PAT-032
+  - PAT-034
+  - PAT-037
+  - PAT-045
+  inputs_required:
+  - region
+  - platform
+  - environment
+  - ami_id
+  - instance_type
+  - subnet_id
+  - vpc_id
+  - source_security_group_ids
+  - egress_cidr_blocks
+  - instance_profile_name
+  - kms_key_arn
+  - service_class
+  - tags
+  owner: Sai Charan
+  status: Active
+- id: PKG-AWS-IAM
+  name: iam-aws
+  package_type: Terraform module
+  provider: AWS
+  source_type: GitHub
+  source_url: https://github.com/Test-Organisation-AI/Script-Test-LLM/tree/Terraform-Modules/modules/aws/iam
+  version: 0.1.0
+  implements:
+  - PAT-004
+  - PAT-032
+  - PAT-037
+  inputs_required:
+  - platform
+  - environment
+  - component
+  - deployment_region
+  - assume_role_policy
+  - policy_document
+  - permissions_boundary_arn
+  - policy_description
+  - max_session_duration_seconds
+  - tags
+  owner: Sai Charan
+  status: Active
+- id: PKG-AWS-KEY-VAULT
+  name: key-vault-aws
+  package_type: Terraform module
+  provider: AWS
+  source_type: GitHub
+  source_url: https://github.com/Test-Organisation-AI/Script-Test-LLM/tree/Terraform-Modules/modules/aws/key-vault
+  version: 0.1.0
+  implements:
+  - PAT-034
+  inputs_required:
+  - region
+  - platform
+  - environment
+  - service_class
+  - tags
+  - component
+  - description
+  owner: Sai Charan
+  status: Active
+- id: PKG-AWS-LANDING-ZONE
+  name: landing-zone-aws
+  package_type: Terraform module
+  provider: AWS
+  source_type: GitHub
+  source_url: https://github.com/Test-Organisation-AI/Script-Test-LLM/tree/Terraform-Modules/modules/aws/landing-zone
+  version: 0.1.0
+  implements:
+  - PAT-001
+  - PAT-003
+  - PAT-004
+  - PAT-005
+  - PAT-037
+  - PAT-045
+  inputs_required:
+  - region
+  - accounts
+  - tags
+  - central_log_bucket_name
+  - central_log_kms_key_arn
+  owner: Sai Charan
+  status: Active
+- id: PKG-AWS-LOAD-BALANCER
+  name: load-balancer-aws
+  package_type: Terraform module
+  provider: AWS
+  source_type: GitHub
+  source_url: https://github.com/Test-Organisation-AI/Script-Test-LLM/tree/Terraform-Modules/modules/aws/load-balancer
+  version: 0.1.0
+  implements:
+  - PAT-002
+  - PAT-003
+  - PAT-026
+  inputs_required:
+  - region
+  - platform
+  - environment
+  - component
+  - vpc_id
+  - subnet_ids
+  - internal
+  - ingress_cidrs
+  - target_security_group_id
+  - target_port
+  - target_type
+  - health_check_path
+  - certificate_arn
+  - web_acl_arn
+  - access_logs_bucket_name
+  - access_logs_prefix
+  - tags
+  owner: Sai Charan
+  status: Active
+- id: PKG-AWS-MONITORING
+  name: monitoring-aws
+  package_type: Terraform module
+  provider: AWS
+  source_type: GitHub
+  source_url: https://github.com/Test-Organisation-AI/Script-Test-LLM/tree/Terraform-Modules/modules/aws/monitoring
+  version: 0.1.0
+  implements:
+  - PAT-042
+  inputs_required:
+  - region
+  - platform
+  - environment
+  - component
+  - service_class
+  - data_classification
+  - tags
+  - central_logging_destination_arn
+  - subscription_role_arn
+  owner: Sai Charan
+  status: Active
+- id: PKG-AWS-SQL-DATABASE
+  name: sql-database-aws
+  package_type: Terraform module
+  provider: AWS
+  source_type: GitHub
+  source_url: https://github.com/Test-Organisation-AI/Script-Test-LLM/tree/Terraform-Modules/modules/aws/sql-database
+  version: 0.1.0
+  implements:
+  - PAT-020
+  - PAT-026
+  inputs_required:
+  - region
+  - platform
+  - environment
+  - component
+  - service_class
+  - engine_version
+  - instance_class
+  - database_name
+  - master_username
+  - kms_key_id
+  - db_subnet_group_name
+  - vpc_security_group_ids
+  - backup_vault_name
+  - immutable_backup_vault_arn
+  - backup_role_arn
+  - tags
+  owner: Sai Charan
+  status: Active
+- id: PKG-AWS-VM
+  name: vm-aws
+  package_type: Terraform module
+  provider: AWS
+  source_type: GitHub
+  source_url: https://github.com/Test-Organisation-AI/Script-Test-LLM/tree/Terraform-Modules/modules/aws/vm
+  version: 0.1.0
+  implements:
+  - PAT-014
+  - PAT-038
+  inputs_required:
+  - tenant_id
+  - platform
+  - environment
+  - region
+  - ami_id
+  - instance_type
+  - subnet_id
+  - security_group_ids
+  - kms_key_arn
+  - root_volume_size
+  - owner
+  - cost_centre
+  - application
+  - business_unit
+  - data_classification
+  - tags
+  owner: Sai Charan
+  status: Active
+- id: PKG-AZURE-BACKUP
+  name: backup-azure
+  package_type: Terraform module
+  provider: Azure
+  source_type: GitHub
+  source_url: https://github.com/Test-Organisation-AI/Script-Test-LLM/tree/Terraform-Modules/modules/azure/backup
+  version: 0.1.0
+  implements:
+  - PAT-026
+  - PAT-029
+  - PAT-042
+  - PAT-043
+  inputs_required:
+  - location
+  - resource_group_name
+  - platform
+  - environment
+  - component
+  - virtual_machine_id
+  - key_vault_key_id
+  - log_analytics_workspace_id
+  - service_class
+  - backup_time_utc
+  - data_classification
+  - tags
+  owner: Sai Charan
+  status: Active
+- id: PKG-AZURE-BASTION
+  name: bastion-azure
+  package_type: Terraform module
+  provider: Azure
+  source_type: GitHub
+  source_url: https://github.com/Test-Organisation-AI/Script-Test-LLM/tree/Terraform-Modules/modules/azure/bastion
+  version: 0.1.0
+  implements:
+  - PAT-001
+  - PAT-002
+  - PAT-003
+  - PAT-004
+  - PAT-005
+  - PAT-032
+  - PAT-037
+  - PAT-045
+  inputs_required:
+  - platform
+  - environment
+  - service_class
+  - resource_group_name
+  - location
+  - subnet_id
+  - log_analytics_workspace_id
+  - tags
+  - private_only
+  - public_ip_address_id
+  - availability_zones
+  - scale_units
+  - client_identifier
+  - component
+  - subnet_name
+  owner: Sai Charan
+  status: Active
+- id: PKG-AZURE-IAM
+  name: iam-azure
+  package_type: Terraform module
+  provider: Azure
+  source_type: GitHub
+  source_url: https://github.com/Test-Organisation-AI/Script-Test-LLM/tree/Terraform-Modules/modules/azure/iam
+  version: 0.1.0
+  implements:
+  - PAT-004
+  - PAT-032
+  inputs_required:
+  - scope_id
+  - platform
+  - environment
+  - component
+  - role_class
+  - description
+  - actions
+  - not_actions
+  - data_actions
+  - not_data_actions
+  - assignable_scopes
+  - tags
+  owner: Sai Charan
+  status: Active
+- id: PKG-AZURE-KEY-VAULT
+  name: key-vault-azure
+  package_type: Terraform module
+  provider: Azure
+  source_type: GitHub
+  source_url: https://github.com/Test-Organisation-AI/Script-Test-LLM/tree/Terraform-Modules/modules/azure/key-vault
+  version: 0.1.0
+  implements:
+  - PAT-034
+  - PAT-035
+  - PAT-037
+  - PAT-045
+  inputs_required:
+  - location
+  - resource_group_name
+  - tenant_id
+  - platform
+  - environment
+  - component
+  - key_name
+  - sku_name
+  - service_class
+  - log_analytics_workspace_id
+  - tags
+  owner: Sai Charan
+  status: Active
+- id: PKG-AZURE-LANDING-ZONE
+  name: landing-zone-azure
+  package_type: Terraform module
+  provider: Azure
+  source_type: GitHub
+  source_url: https://github.com/Test-Organisation-AI/Script-Test-LLM/tree/Terraform-Modules/modules/azure/landing-zone
+  version: 0.1.0
+  implements:
+  - PAT-001
+  - PAT-003
+  - PAT-037
+  inputs_required:
+  - platform
+  - environment
+  - parent_management_group_id
+  - subscription_id
+  - region
+  - log_analytics_workspace_id
+  - tags
+  owner: Sai Charan
+  status: Active
+- id: PKG-AZURE-LOAD-BALANCER
+  name: load-balancer-azure
+  package_type: Terraform module
+  provider: Azure
+  source_type: GitHub
+  source_url: https://github.com/Test-Organisation-AI/Script-Test-LLM/tree/Terraform-Modules/modules/azure/load-balancer
+  version: 0.1.0
+  implements:
+  - PAT-002
+  - PAT-026
+  inputs_required:
+  - platform
+  - environment
+  - component
+  - location
+  - resource_group_name
+  - subnet_id
+  - log_analytics_workspace_id
+  - service_class
+  - zones
+  - protocol
+  - frontend_port
+  - backend_port
+  - probe_protocol
+  - probe_port
+  - probe_path
+  - idle_timeout_in_minutes
+  - tags
+  owner: Sai Charan
+  status: Active
+- id: PKG-AZURE-MONITORING
+  name: monitoring-azure
+  package_type: Terraform module
+  provider: Azure
+  source_type: GitHub
+  source_url: https://github.com/Test-Organisation-AI/Script-Test-LLM/tree/Terraform-Modules/modules/azure/monitoring
+  version: 0.1.0
+  implements:
+  - PAT-042
+  inputs_required:
+  - platform
+  - environment
+  - component
+  - region
+  - workspace_region
+  - log_analytics_workspace_id
+  - diagnostic_targets
+  - service_class
+  - tags
+  owner: Sai Charan
+  status: Active
+- id: PKG-AZURE-SQL-DATABASE
+  name: sql-database-azure
+  package_type: Terraform module
+  provider: Azure
+  source_type: GitHub
+  source_url: https://github.com/Test-Organisation-AI/Script-Test-LLM/tree/Terraform-Modules/modules/azure/sql-database
+  version: 0.1.0
+  implements:
+  - PAT-020
+  - PAT-026
+  inputs_required:
+  - server_id
+  - customer_managed_key_id
+  - log_analytics_workspace_id
+  - business_platform
+  - environment
+  - component
+  - location
+  - service_class
+  - sku_name
+  - collation
+  - tags
+  owner: Sai Charan
+  status: Active
+- id: PKG-AZURE-VM
+  name: vm-azure
+  package_type: Terraform module
+  provider: Azure
+  source_type: GitHub
+  source_url: https://github.com/Test-Organisation-AI/Script-Test-LLM/tree/Terraform-Modules/modules/azure/vm
+  version: 0.1.0
+  implements:
+  - PAT-014
+  inputs_required:
+  - client_id
+  - platform
+  - environment
+  - component
+  - location
+  - resource_group_name
+  - subnet_id
+  - network_security_group_id
+  - size
+  - availability_zone
+  - hardened_image_id
+  - golden_image_has_required_agents
+  - admin_username
+  - admin_ssh_public_key
+  - disk_encryption_set_id
+  - data_classification
+  - service_class
+  - backup_policy_id
+  - log_analytics_workspace_id
+  - tags
+  owner: Sai Charan
+  status: Active

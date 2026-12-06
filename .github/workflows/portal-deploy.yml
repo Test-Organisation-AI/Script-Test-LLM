@@ -77,6 +77,7 @@ jobs:
               vm_size = "Standard_D4s_v5"
               data_disk_gb = 256
               tags = {"Owner": "grace@acme.com"}
+              subnet_id = "@aws-default:subnet"      # looked up in the target account at deploy time
 
           `python3 dconf_tool.py <file.dconf> <workdir> <envfile>` checks the file, writes <workdir>/main.tf.json (a Terraform
           root: backend, provider and one `module "this"` block whose source is the organisation's module, fetched into
@@ -121,6 +122,47 @@ jobs:
                       ("target", "service_account"): r"[a-z][a-z0-9-]{4,28}[a-z0-9]@[a-z][a-z0-9-]{4,28}[a-z0-9]\.iam\.gserviceaccount\.com",
                       ("state", "bucket"): r"[a-z0-9][a-z0-9._-]{1,61}[a-z0-9]"},
           }
+
+          # Cloud defaults: an input may say "@aws-default:<name>" instead of an account-specific ID. The pipeline looks the
+          # value up in the target account when it deploys (Terraform data sources), so no ID has to be known in advance.
+          # name -> (data sources it needs, the Terraform expression for the value).
+          _VPC = {"aws_vpc": {"portal_default": {"default": True}}}
+          _SUBNETS = {**_VPC, "aws_subnets": {"portal_default": {"filter": [
+              {"name": "vpc-id", "values": ["${data.aws_vpc.portal_default.id}"]}, {"name": "default-for-az", "values": ["true"]}]}}}
+          CLOUD_DEFAULTS = {
+              "aws": {
+                  "ami": ({"aws_ssm_parameter": {"portal_ami": {
+                      "name": "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64"}}},
+                      "${data.aws_ssm_parameter.portal_ami.insecure_value}"),
+                  "vpc": (_VPC, "${data.aws_vpc.portal_default.id}"),
+                  "subnet": (_SUBNETS, "${sort(data.aws_subnets.portal_default.ids)[0]}"),
+                  "subnets": (_SUBNETS, "${sort(data.aws_subnets.portal_default.ids)}"),
+                  "security-group": ({**_VPC, "aws_security_group": {"portal_default": {
+                      "vpc_id": "${data.aws_vpc.portal_default.id}", "name": "default"}}}, "${data.aws_security_group.portal_default.id}"),
+                  "kms-ebs": ({"aws_kms_key": {"portal_ebs": {"key_id": "alias/aws/ebs"}}}, "${data.aws_kms_key.portal_ebs.arn}"),
+              },
+          }
+          DEFAULT_RE = re.compile(r"^@(aws)-default:([a-z-]+)$")
+          # What the portal suggests for common module variables (Cloud Admin: "Use AWS defaults").
+          SUGGESTED_DEFAULTS = {"AWS": {
+              "ami_id": "@aws-default:ami", "vpc_id": "@aws-default:vpc", "subnet_id": "@aws-default:subnet",
+              "subnet_ids": "@aws-default:subnets", "security_group_id": "@aws-default:security-group",
+              "security_group_ids": ["@aws-default:security-group"], "kms_key_arn": "@aws-default:kms-ebs", "kms_key_id": "@aws-default:kms-ebs",
+          }}
+          DEFAULT_LABELS = {"ami": "latest Amazon Linux 2023 AMI", "vpc": "the account's default VPC",
+                            "subnet": "a default subnet of the default VPC", "subnets": "the default VPC's default subnets",
+                            "security-group": "the default VPC's default security group", "kms-ebs": "the AWS-managed EBS key (aws/ebs)"}
+
+
+          def _defaults_in(value) -> list[tuple[str, str]]:
+              if isinstance(value, str):
+                  m = DEFAULT_RE.match(value)
+                  return [(m.group(1), m.group(2))] if m else []
+              if isinstance(value, list):
+                  return [d for v in value for d in _defaults_in(v)]
+              if isinstance(value, dict):
+                  return [d for v in value.values() for d in _defaults_in(v)]
+              return []
 
 
           class DconfError(ValueError):
@@ -187,6 +229,13 @@ jobs:
                   raise DconfError("paths may not contain '..'")
               if not isinstance(doc.get("inputs", {}), dict):
                   raise DconfError("[inputs] must be a section")
+              for key, value in (doc.get("inputs") or {}).items():
+                  for cloud, name in _defaults_in(value):
+                      if cloud != provider.lower():
+                          raise DconfError(f"[inputs] {key}: @{cloud}-default values only work on {cloud.upper()}")
+                      if name not in CLOUD_DEFAULTS[cloud]:
+                          raise DconfError(f"[inputs] {key}: unknown default @{cloud}-default:{name} "
+                                           f"(known: {', '.join(sorted(CLOUD_DEFAULTS[cloud]))})")
 
 
           # ---------------------------------------------------------------------------- Terraform
@@ -217,13 +266,32 @@ jobs:
               else:
                   backend = {"gcs": {"bucket": s["bucket"], "prefix": s["key"][: -len(".tfstate")]}}
                   provider = {"google": {"project": t["project_id"], "region": t["region"]}}
-              inputs = {k: tf_literal(v) for k, v in (doc.get("inputs") or {}).items() if v is not None}
-              return {
+              data: dict = {}
+
+              def value(v):
+                  """A literal, or for "@aws-default:<name>" the expression that looks the value up (and its data sources)."""
+                  if isinstance(v, str) and DEFAULT_RE.match(v):
+                      cloud, name = DEFAULT_RE.match(v).groups()
+                      sources, expr = CLOUD_DEFAULTS[cloud][name]
+                      for kind, blocks in sources.items():
+                          data.setdefault(kind, {}).update(blocks)
+                      return expr
+                  if isinstance(v, list):
+                      return [value(x) for x in v]
+                  if isinstance(v, dict):
+                      return {tf_literal(k): value(x) for k, x in v.items()}
+                  return tf_literal(v)
+
+              inputs = {k: value(v) for k, v in (doc.get("inputs") or {}).items() if v is not None}
+              root = {
                   "terraform": {"required_version": ">= 1.10", "backend": backend},
                   "provider": provider,
                   "module": {"this": {"source": "./modules-src/" + doc["module"]["path"], **inputs}},
                   "output": {"module": {"value": "${module.this}", "sensitive": True}},
               }
+              if data:
+                  root["data"] = data
+              return root
 
 
           def pipeline_env(doc: dict, workdir: str) -> dict[str, str]:

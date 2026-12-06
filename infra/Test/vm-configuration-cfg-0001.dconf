@@ -6,13 +6,13 @@
 schema = "portal.dconf/v1"
 name = "vm-configuration-cfg-0001"
 environment = "Test"
-portal_deployment = "DEP-0005"
+portal_deployment = "DEP-0006"
 configuration = "CFG-0001"
 item = "vm"
 landing_zone = "test-pii"
 data_classification = "PII"
 requested_by = "aisha.rahman@acmebank.com"
-requested_at = "2026-12-06T16:23:05+00:00"
+requested_at = "2026-12-06T16:26:51+00:00"
 
 [module]
 repository = "https://github.com/Test-Organisation-AI/Script-Test-LLM.git"
@@ -27,7 +27,7 @@ role_name = "portal-deploy"
 
 [state]
 bucket = "acme-tfstate-966662774009"
-region = "eu-west-2"
+region = "ap-south-1"
 key = "ACME-Bank/Test-Organisation-AI-Script-Test-LLM/Test/vm-configuration-cfg-0001.tfstate"
 
 [inputs]

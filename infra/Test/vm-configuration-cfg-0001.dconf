@@ -6,13 +6,13 @@
 schema = "portal.dconf/v1"
 name = "vm-configuration-cfg-0001"
 environment = "Test"
-portal_deployment = "DEP-0002"
+portal_deployment = "DEP-0003"
 configuration = "CFG-0001"
 item = "vm"
 landing_zone = "test-pii"
 data_classification = "PII"
 requested_by = "aisha.rahman@acmebank.com"
-requested_at = "2026-12-06T16:18:30+00:00"
+requested_at = "2026-12-06T16:20:08+00:00"
 
 [module]
 repository = "https://github.com/Test-Organisation-AI/Script-Test-LLM.git"

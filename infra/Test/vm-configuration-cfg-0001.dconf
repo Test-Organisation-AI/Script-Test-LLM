@@ -1,0 +1,71 @@
+# portal.dconf/v1: inputs for vm (vm configuration), written by the Self-Service Portal.
+# The Terraform code is https://github.com/Test-Organisation-AI/Script-Test-LLM.git//modules/aws/vm at 39d899629fb0; this file only sets its inputs.
+# Deploy from the portal: it checks these values against your Cloud Admin's settings. Hand edits skip that check.
+
+[deployment]
+schema = "portal.dconf/v1"
+name = "vm-configuration-cfg-0001"
+environment = "Test"
+portal_deployment = "DEP-0010"
+configuration = "CFG-0001"
+item = "vm"
+landing_zone = "test-pii"
+data_classification = "PII"
+requested_by = "aisha.rahman@acmebank.com"
+requested_at = "2026-12-07T07:15:33+00:00"
+
+[module]
+repository = "https://github.com/Test-Organisation-AI/Script-Test-LLM.git"
+path = "modules/aws/vm"
+ref = "39d899629fb05dc5c03d6a8b4fe17bc522236764"
+
+[target]
+provider = "AWS"
+region = "eu-west-2"
+account_id = "966662774009"
+role_name = "portal-deploy"
+
+[state]
+bucket = "acme-tfstate-966662774009"
+region = "ap-south-1"
+key = "ACME-Bank/Test-Organisation-AI-Script-Test-LLM/Test/vm-configuration-cfg-0001.tfstate"
+
+[inputs]
+# set by your Cloud Admin (fixed)
+tenant_id = "nwd"
+# your choice
+platform = "AWS"
+# your choice
+environment = "Test"
+# your choice
+region = "eu-west-1"
+# your choice
+name = "testvm"
+# set by your Cloud Admin (fixed)
+ami_id = "@aws-default:ami"
+# your Cloud Admin's default
+instance_type = "t3.micro"
+# set by your Cloud Admin (fixed)
+subnet_id = "@aws-default:subnet"
+# set by your Cloud Admin (fixed)
+security_group_ids = ["@aws-default:security-group"]
+# set by your Cloud Admin (fixed)
+kms_key_arn = "@aws-default:kms-ebs"
+# your Cloud Admin's default
+root_volume_type = "gp3"
+# your Cloud Admin's default
+root_volume_size = 8
+# your Cloud Admin's default
+enable_termination_protection = false
+# your choice
+owner = "aisha.rahman@acmebank.com"
+# your choice
+cost_centre = "CC-1100"
+# your choice
+application = "test app"
+# your choice
+business_unit = "Retail Banking"
+# your choice
+data_classification = "PII"
+# your Cloud Admin's tags, the landing zone's and the portal's
+tags = {"ManagedBy": "self-service-portal", "Application": "test app", "Environment": "Test", "DataClassification": "PII", "Owner": "aisha.rahman@acmebank.com", "CostCentre": "CC-1100", "BusinessUnit": "Retail Banking"}

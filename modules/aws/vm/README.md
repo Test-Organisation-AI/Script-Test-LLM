@@ -1,150 +1,78 @@
-# vm (AWS)
+# AWS VM module
 
-This module creates a hardened AWS EC2 virtual machine for ACME Bank. It is private by default, uses customer-managed KMS encryption for all EBS volumes, requires IMDSv2, disables public IP assignment, and applies the organisation’s mandatory tags.
+Creates a single EC2 instance with an encrypted gp3 root volume, customer-managed KMS key by default, IMDSv2 required, no public IP, no security-group ingress rules, detailed monitoring, and an instance profile with Systems Manager core permissions. The AWS provider is configured by the caller, and must use the same region supplied to this module.
 
-## What it does
-- Creates one `aws_instance`
-- Enforces encrypted root and data volumes
-- Uses customer-managed KMS encryption
-- Requires approved AWS regions only
-- Applies mandatory organisational tags
-- Keeps the instance private by default
+## Naming and location
+
+The generated name follows `nwd-<platform>-<env>[-<component>]` using the approved platform short code, environment and component inputs. The default region is `eu-west-1`; only `eu-west-1` and `eu-central-1` are accepted. Set the caller's AWS provider region to the same value. This enforces the organisation's EU location decision for AWS; it does not place or manage the AWS account in a landing-zone OU.
 
 ## Inputs
-See `variables.tf` for the full list. The key inputs are:
-- `tenant_id`: must be `nwd`
-- `region`: must be `eu-west-1` or `eu-central-1`
-- `subnet_id`: supplied by the existing network module
-- `security_group_ids`: supplied by the existing network module
-- `kms_key_arn`: customer-managed KMS key ARN
-- `tags`: additional tags merged with mandatory organisation tags
 
-### Mandatory tags
-The module requires these tag keys:
-- `Owner`
-- `CostCentre`
-- `Environment`
-- `Application`
-- `BusinessUnit`
-- `DataClassification`
+| Input | Default | Purpose |
+|---|---|---|
+| `region` | `eu-west-1` | Approved AWS region; must match the caller-configured provider. |
+| `business_platform` | `ent` | Approved platform code used for naming. |
+| `environment` | `development` | Environment; production permits only Silver or Gold service class. |
+| `component` | `vm` | Name suffix. |
+| `service_class` | `Silver` | Bronze/Silver/Gold; output `backup_retention_days` is 7/30/90 respectively. |
+| `instance_type` | `t3.small` | EC2 size. |
+| `ami_id` | `null` | Approved hardened golden image. Null falls back to the regional Amazon Linux 2023 public SSM image; use an approved golden AMI in production. |
+| `vpc_id` | `null` | Null uses the default VPC. |
+| `subnet_id` | `null` | Null uses the first subnet in the selected VPC. If supplied, also supply `vpc_id`. |
+| `kms_key_arn` | `null` | Null creates a customer-managed, automatically rotating KMS key. |
+| `instance_profile_name` | `null` | Null creates a profile with Systems Manager core access. Add workload permissions through the approved IAM module. |
+| `root_volume_size` | `30` | Encrypted gp3 root volume size in GiB. |
+| `deletion_protection` | `true` | EC2 API termination protection. |
+| `user_data` | `null` | Optional non-secret bootstrap script. |
+| `tags` | Required keys with placeholder values | Tags applied to module resources; mandatory keys are validated. Replace placeholders with workload values. |
 
-### Data residency
-Because organisation `data_residency` is `yes`, deployment is restricted to the approved AWS locations from `LOC-AWS`:
-- `eu-west-1`
-- `eu-central-1`
+Every AWS-tagged resource receives organisation tags (`Owner`, `CostCentre`, `Environment`, `Application`, `BusinessUnit`, `DataClassification`) and client-standard tags (`cost-center`, `owner`, `environment`, `business-platform`, `data-classification`, `service-class`). The cost-centre values are restricted to the approved FIN-PLATFORMS list.
 
 ## Outputs
-- `instance_id`
-- `instance_arn`
-- `private_ip`
-- `tags`
 
-## Rules applied
-- `CLI-001`: tenant identifier is validated as `nwd`
-- `CLI-002`: module is AWS-only by design
-- `CLI-008`: no secrets are stored in the module; sensitive `user_data` is accepted only as input
-- `CLI-009`: instance is private by default with no public IP
-- `CLI-012`: encryption uses customer-managed KMS keys
-- `CLI-014`: logging should be integrated by the caller into Sentinel-compatible pipelines
-- `CLI-016`: operational ownership and CMDB registration are documented as a caller responsibility
-- `CLI-017`: backup is delegated to AWS Backup by the caller; instance volumes are encrypted for backup compatibility
-- `CLI-018`: mandatory cost and governance tags are required and validated
-- `CLI-020`: data classification tag is validated against approved classifications
-- `CLI-021`: region is restricted to approved EU AWS regions for residency-sensitive data
-- `CLI-022`: Terraform is used as the IaC tool
-- `CLI-023`: the module is compatible with encrypted, locked, versioned remote state
-- `CLI-024`: support ownership is documented for the platform team
-- `CLI-025`: design authority approval is a process requirement
-- `LOC-AWS`: region validation restricts deployment to `eu-west-1` and `eu-central-1`
-- `SLA-Silver`: suitable for production when the caller chooses Silver service class behavior
-- `SLA-Gold`: suitable for production when the caller chooses Gold service class behavior
-- `POL-SLA-01`: production use is expected only with Silver or Gold service class
-- `FIN-PLATFORMS`: `cost_centre` is validated against approved cost centers
-- `LZ-ORG-01`: supports separate accounts per environment through caller inputs
-- `LZ-ORG-02`: supports one account per business platform and environment
-- `LZ-ORG-03`: supports separate non-production handling through caller inputs
-- `LZ-ORG-04`: naming convention is implemented in `locals`
-- `LZ-IAM-01`: identity federation is assumed to be configured outside this module
-- `LZ-IAM-02`: role model is left to the caller's IAM design
-- `LZ-IAM-03`: privileged access is externalised to CyberArk and PIM
-- `LZ-IAM-04`: break-glass access is handled outside the module
-- `LZ-IAM-05`: pipeline identity is a caller concern
-- `LZ-IAM-06`: no static credentials are created by this module
-- `LZ-NET-01`: the module consumes private network inputs from the existing network module
-- `LZ-NET-03`: hybrid connectivity is an estate-level design, not created here
-- `LZ-NET-04`: egress is controlled by the surrounding network
-- `LZ-NET-05`: ingress is expected to use approved WAF / load balancer patterns outside this module
-- `LZ-NET-06`: separation between environments is preserved by requiring caller-supplied placement inputs
-- `LZ-SEC-01`: threat detection agents and connectors are a caller responsibility
-- `LZ-SEC-02`: posture management is a caller responsibility
-- `LZ-SEC-03`: vulnerability scanning is a caller responsibility
-- `LZ-SEC-04`: public access is disabled by default
-- `LZ-LOG-01`: audit logging is a caller responsibility
-- `LZ-LOG-02`: Sentinel integration is a caller responsibility
-- `LZ-LOG-03`: log retention is handled in the logging platform, not this module
-- `LZ-KEY-01`: KMS key ownership is customer-managed
-- `LZ-KEY-02`: key rotation is a caller responsibility on the KMS key
-- `LZ-BCK-01`: AWS Backup is expected to protect this instance via caller-managed policy
-- `LZ-BCK-02`: backup copies are handled outside the module
-- `LZ-BCK-03`: backup retention is aligned to the chosen service class externally
-- `LZ-BCK-04`: restore testing is external to this module
-- `LZ-FIN-01`: budget monitoring is external to the module
-- `LZ-FIN-02`: mandatory financial tags are enforced
-- `LZ-OPS-01`: CMDB registration is a caller process
-- `LZ-OPS-02`: patching is a caller process
-- `LZ-OPS-03`: drift detection is a caller process
-- `CTL-ID-001`: no static credentials are created in the module
-- `CTL-NET-001`: application and data tiers are private by default
-- `CTL-ENC-001`: encryption at rest uses customer-managed keys and IMDSv2 is enforced
-- `CTL-LOG-001`: this module is ready for central logging integration but does not create log pipelines
-- `CTL-BCK-001`: backup alignment is externalised to AWS Backup policies
-- `CTL-FIN-001`: mandatory financial tags are enforced by validation
-- `CTL-DAT-001`: personal data placement is restricted by region validation
-- `CTL-ENV-001`: supports separate environment deployment by design
-- `CTL-OPS-001`: CMDB registration is documented as an operational requirement
-- `FRAMEWORKS`: design considerations reflect CIS, ISO 27001, GDPR, and AWS CIS foundations
-- `APR-01` to `APR-06`: approval workflows are documentation-only and handled by the delivery process
+`instance_id`, `private_ip`, `instance_arn`, `security_group_id`, `kms_key_arn`, `instance_profile_name`, `backup_retention_days`, and `resource_name` are available to the workload stack.
 
-## Patterns applied
-- `PAT-014`
-- `PAT-038`
+## Rules and controls applied
 
-## Provider recommendations
-- Security: encrypted volumes with customer-managed KMS keys and IMDSv2 required
-- Reliability: no public IP by default and termination protection available as an option
-- Operational excellence: the module exposes clear outputs for CMDB and downstream automation
-- Cost optimisation: uses a single instance resource and only optional extra EBS volumes
+- AWS location is restricted to `eu-west-1` / `eu-central-1`; provider-region mismatch fails a precondition.
+- Client-required tags and approved cost-centre values are validated. VM defaults to private addressing, no inbound security-group rules, and IMDSv2.
+- EBS is encrypted with a customer-managed key by default; the module enables automatic KMS key rotation. The EBS volume is deleted with the VM.
+- Production cannot select Bronze. Backup retention is surfaced for the existing backup module: Bronze 7 days, Silver 30 days, Gold 90 days.
+- The VM gets Systems Manager core permissions by default; no static credentials are created or embedded.
+- Client requirements for hardened/CIS images, Rapid7 and log-agent installation, Sentinel forwarding, patch scheduling, ServiceNow registration, cross-account immutable backups, and central network routing require the associated approved image, landing-zone services, pipeline, and existing modules. This VM module does not claim to configure those integrations.
+- Use the existing `modules/aws/key-vault`, `modules/aws/iam`, `modules/aws/bastion`, `modules/aws/backup`, `modules/aws/monitoring`, and `modules/aws/landing-zone` modules for their respective shared services rather than duplicating those platform capabilities here.
 
-## Example
+## Usage
+
 ```hcl
 module "vm" {
-  source = "./modules/vm"
+  source = "../../modules/aws/vm"
 
-  tenant_id     = "nwd"
-  platform      = "fin"
-  environment   = "Production"
-  region        = "eu-west-1"
-  ami_id        = "ami-0123456789abcdef0"
-  instance_type = "t3.large"
-  subnet_id     = module.network.private_subnet_id
-  security_group_ids = [module.network.vm_security_group_id]
-  kms_key_arn   = aws_kms_key.vm.arn
-
-  root_volume_size = 80
-  owner            = "platform-ops"
-  cost_centre      = "CC-1100"
-  application      = "payments"
-  business_unit    = "finance"
-  data_classification = "Confidential"
+  region           = "eu-west-1"
+  business_platform = "fin"
+  environment      = "development"
+  component        = "ledger-worker"
+  service_class    = "Silver"
+  ami_id           = var.approved_hardened_ami_id
+  vpc_id           = var.workload_vpc_id
+  subnet_id        = var.private_subnet_id
+  kms_key_arn      = var.workload_kms_key_arn
 
   tags = {
-    Owner             = "platform-ops"
-    CostCentre        = "CC-1100"
-    Environment       = "Production"
-    Application       = "payments"
-    BusinessUnit      = "finance"
-    DataClassification = "Confidential"
-    ServiceClass      = "Silver"
+    Owner                 = "platform-team"
+    CostCentre            = "CC-1100"
+    Environment           = "development"
+    Application           = "ledger"
+    BusinessUnit          = "Finance"
+    DataClassification    = "Confidential"
+    cost-center           = "CC-1100"
+    owner                 = "platform-team"
+    environment           = "development"
+    business-platform     = "fin"
+    data-classification   = "Confidential"
+    service-class         = "Silver"
   }
 }
 ```
+
+Do not place secret values in Terraform source, tags, or user data. Run through the approved Terraform pipeline and ensure the caller's encrypted, locked, versioned state backend meets the organisation's state standard.

@@ -1,88 +1,90 @@
-# AWS IAM role and policy module
+# AWS IAM role module
 
-Creates one AWS IAM role, one customer-managed permissions policy, and their attachment. The role requires an explicit trust policy and an existing permissions boundary; the module creates no IAM users or access keys. It applies the `nwd-<platform>-<env>[-<component>]` naming convention and validates region context, service class, cost centre, and mandatory tags.
+Creates a tagged AWS IAM role with an optional inline permissions policy, optional permissions boundary, and narrowly constrained AWS-principal or OIDC trust. It creates no IAM users, access keys, OIDC providers, or secrets. The default trust condition is deliberately unconfigured and cannot be assumed by a real principal; wire approved trust inputs before relying on the role.
+
+## Important existing module
+
+The inventory already contains `modules/aws/iam`. Review and reuse or extend that module rather than introducing a duplicate implementation. This module specification covers a role and optional inline policy; reconcile it with the existing module's interface and controls before adoption.
 
 ## Usage
 
-The trust and permissions documents below are illustrative templates only. Supply approved principals, conditions, actions, and resource ARNs for the workload; do not use broad trust or permissions in production. `ci_oidc_provider_arn` and `target_resource_arn` are caller-owned values, not module inputs.
-
 ```hcl
 module "workload_role" {
-  source = "<private-module-registry-path>"
+  source = "./modules/aws/iam-role"
 
-  platform        = "fin"
-  environment     = "Production"
-  component       = "payments"
-  deployment_region = "eu-west-1"
+  business_platform = "fin"
+  environment       = "production"
+  component         = "payments-api"
+  region            = "eu-west-1"
 
-  assume_role_policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [{
-      Effect    = "Allow"
-      Principal = { Federated = var.ci_oidc_provider_arn }
-      Action    = "sts:AssumeRoleWithWebIdentity"
-      Condition = { StringEquals = { "<approved-provider-claim>" = "<approved-subject>" } }
-    }]
-  })
+  # Supply an approved, existing principal. For pipeline federation, instead
+  # supply the existing OIDC provider ARN and exact approved subject claims.
+  trusted_principal_arns = [var.approved_deployer_role_arn]
 
-  policy_document = jsonencode({
-    Version = "2012-10-17"
-    Statement = [{
-      Effect   = "Allow"
-      Action   = ["<required-service>:<required-action>"]
-      Resource = var.target_resource_arn
-    }]
-  })
-
-  permissions_boundary_arn = var.permissions_boundary_arn
   tags = {
-    Owner               = "Payments Platform"
+    Owner               = "payments-team"
     CostCentre          = "CC-1100"
-    Environment         = "Production"
-    Application         = "Payments"
+    Environment         = "production"
+    Application         = "payments-api"
     BusinessUnit        = "Finance"
     DataClassification  = "Confidential"
+    owner               = "payments-team"
     cost-center         = "CC-1100"
-    owner               = "Payments Platform"
     environment         = "production"
     business-platform   = "fin"
     data-classification = "Confidential"
-    service-class       = "Silver"
+    service-class       = "Gold"
   }
+
+  policy_statements = [{
+    sid       = "ReadSpecificBucket"
+    actions   = ["s3:GetObject"]
+    resources = [var.approved_bucket_object_arn]
+  }]
 }
 ```
 
+The caller configures the AWS provider and its authentication. Do not put credentials in Terraform configuration. The organisation records Azure Storage as the state backend while client rule `CLI-023` requires encrypted, locked, versioned state; configure and verify the backend and locking in the consuming root module. This child module does not configure a backend.
+
 ## Inputs
 
-| Name | Required | Description |
-|---|---:|---|
-| `platform` | Yes | Platform identifier: `fin`, `hr`, `eng`, `mfg`, `ops`, `prc`, `cus`, or `ent`. Determines the role path and expected cost centre. |
-| `environment` | Yes | One of `Development`, `Staging / UAT`, `Production`, `Test`, or `Disaster recovery`; must match the `Environment` tag. |
-| `component` | No | Optional lowercase hyphen-separated name component. Defaults to an empty string. |
-| `deployment_region` | No | Governance region context, default `eu-west-1`. IAM is global; this does not configure the AWS provider. |
-| `assume_role_policy` | Yes | JSON trust policy. Use narrowly scoped federation principals and conditions. |
-| `policy_document` | Yes | JSON least-privilege permissions policy. |
-| `permissions_boundary_arn` | Yes | ARN of an existing customer-managed IAM permissions boundary. |
-| `policy_description` | No | Policy description; defaults to a Terraform-managed description. |
-| `max_session_duration_seconds` | No | Role session limit, 3600–43200 seconds; defaults to 3600. |
-| `tags` | Yes | Tag map. Requires organisation keys (`Owner`, `CostCentre`, `Environment`, `Application`, `BusinessUnit`, `DataClassification`) and client keys (`cost-center`, `owner`, `environment`, `business-platform`, `data-classification`, `service-class`). Values are validated for platform, environment, cost centre, classification, and service class. |
+| Name | Default | Description |
+|---|---|---|
+| `region` | `eu-west-1` | Deployment context; validated against approved AWS locations. IAM is global. |
+| `business_platform` | `ent` | Approved platform ID: fin, hr, eng, mfg, ops, prc, cus, or ent. |
+| `environment` | `development` | Environment included in the role name; production requires Silver or Gold service class. |
+| `component` | `iam-role` | Role name component. |
+| `description` | ACME workload description | Role description. |
+| `max_session_duration` | `3600` | Role session duration in seconds. |
+| `trusted_principal_arns` | `[]` | Exact AWS IAM principals allowed to assume the role. Empty uses a non-existent role ARN as a safe fallback. |
+| `oidc_provider_arn` | `null` | ARN of an existing OIDC provider; no provider is created. |
+| `oidc_condition_key` | `token.actions.githubusercontent.com` | OIDC issuer host/path for IAM condition keys. |
+| `oidc_subjects` | `[]` | Exact permitted `sub` claims; required when OIDC is enabled. |
+| `permissions_boundary_arn` | `null` | Optional existing permissions-boundary policy ARN. No boundary is created. |
+| `policy_statements` | `[]` | Inline permissions; defaults to no permissions and rejects wildcard actions/resources. |
+| `tags` | Required-key placeholder map | Role tags. Must contain all organisation/client required keys and approved tag values. |
+
+Every input has a default. The default role is therefore creatable but not assumable by a real principal and has no granted permissions. `permissions_boundary_arn` is omitted when null; an existing boundary must be wired in if required by the account baseline. The OIDC provider is not looked up or created; pass its ARN and exact subjects only after the landing-zone identity owners approve them.
 
 ## Outputs
 
-| Name | Description |
-|---|---|
-| `role_name` | Created IAM role name. |
-| `role_arn` | Created IAM role ARN. |
-| `policy_arn` | Created customer-managed policy ARN. |
+- `role_name`: role name.
+- `role_arn`: role ARN.
+- `role_id`: role ID.
 
-## Rules and patterns applied
+## Rules and patterns
 
-- Region context is restricted to `eu-west-1` and `eu-central-1`. The IAM service itself is global; the region input is a governance check and does not select the provider region.
-- Mandatory organisation and client tags are required. The cost centre must match the selected business platform, and production roles must use Silver or Gold service class. Bronze is not permitted for production.
-- The role uses a required permissions boundary and caller-provided trust and permissions policies. The module does not create users, access keys, federation providers, logging infrastructure, or approval workflows.
-- Followed baseline patterns: `PAT-004` (federated identity and role access), `PAT-032` (least-privilege access), and `PAT-037` (policy guardrails). These are implemented only to the extent of this IAM role module; organisation-wide controls remain external.
-- Use the existing landing zone for IAM Identity Center, Entra ID federation, pipeline OIDC providers, CloudTrail organisation trails, Sentinel integration, SCPs, and account separation. No existing modules were supplied in the request; pass existing boundary and federation resources by ARN rather than creating duplicates here.
+- AWS role naming follows `nwd-<platform>-<env>[-<component>]`; the client identifier is `nwd`.
+- The region input is restricted to `eu-west-1` and `eu-central-1`. IAM is global, so this is a deployment-context validation, not a regional placement control.
+- Trust defaults to a non-functional condition, policies default to none, and wildcard action/resource grants are rejected. Use IAM Identity Center federated access, CyberArk/Entra PIM for privileged access, and OIDC workload federation rather than static keys.
+- Organisation tags (`Owner`, `CostCentre`, `Environment`, `Application`, `BusinessUnit`, `DataClassification`) and client tags (`owner`, `cost-center`, `environment`, `business-platform`, `data-classification`, `service-class`) are required. Both cost-center forms are validated against the approved platform cost centers. Production tags must use Silver or Gold. The two tag-key conventions are preserved because the client and organisation inputs specify different spellings.
+- Service class tags are metadata for the estate's backup policies; this IAM module does not create backup plans, retention, vaults, or deletion protection. IAM roles do not provide zone redundancy or resource deletion protection.
+- Encryption at rest, customer-managed keys, TLS, central audit/SIEM forwarding, and immutable audit retention are account/platform controls rather than IAM role properties. Apply them through the approved landing zone and key/logging modules; do not treat this role as evidence that those controls are configured.
+- Every deployment must be registered in ServiceNow/CMDB and changes must follow the approved Terraform pipeline. Approval gates and CMDB registration are operational workflow requirements, not resources created here.
+- The client lists GitHub Actions as its CI/CD platform, while confirmed rule `CLI-022` and landing-zone rule `LZ-IAM-05` specify Terraform in GitLab and GitLab OIDC. Resolve this conflict with the Cloud Design Authority before choosing the OIDC issuer and subject claims.
+- Baseline patterns followed: `PAT-004` (federated identity and SSO principles) and `PAT-032` (least-privilege, continuously verified access). This module does not implement the landing zone, identity provider, or network controls themselves.
+- Follow the AWS Well-Architected Security pillar (least privilege, federation, no long-lived keys), Operational Excellence (Terraform-managed changes and auditable role outputs), and Cost Optimization (no default permissions or unnecessary resources), alongside the AWS Security Reference Architecture.
 
-## Operational requirements
+## Applied approvals and operational checks
 
-Configure the AWS provider and backend in the calling root module. The client requires encrypted, locked, versioned per-environment Terraform state; this module does not configure a backend. Ensure role assumption and IAM changes are captured by the organisation's CloudTrail trail and forwarded to Microsoft Sentinel. Complete applicable ServiceNow registration and the organisation's approval workflow outside this module. Review trust and permissions documents for least privilege before applying.
+Follow the client's approval workflow before production use: `APR-01` Platform Owner for monthly cost above €500; `APR-02` Finance Officer for the stated cost/budget thresholds; `APR-03` Security Officer for internet- or partner-facing requests; `APR-04` Product Owner for qualifying production changes; `APR-05` CCoE for time-bound pattern deviations; and `APR-06` CCoE for new patterns. This module does not implement those workflow gates. Confirm account placement, pipeline trust, mandatory tags, and CMDB registration with the Cloud Design Authority and platform owners before deployment.

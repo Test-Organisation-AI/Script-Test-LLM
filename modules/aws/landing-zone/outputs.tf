@@ -1,29 +1,19 @@
 output "organization_id" {
-  description = "AWS Organizations ID."
-  value       = aws_organizations_organization.this.id
-}
-
-output "workloads_ou_id" {
-  description = "ID of the Workloads organizational unit."
-  value       = aws_organizations_organizational_unit.workloads.id
+  description = "AWS Organizations ID containing the created environment OUs."
+  value       = data.aws_organizations_organization.current.id
 }
 
 output "environment_ou_ids" {
-  description = "Environment organizational unit IDs."
+  description = "Map of environment names to created OU IDs."
   value       = { for environment, ou in aws_organizations_organizational_unit.environment : environment => ou.id }
 }
 
-output "account_ids" {
-  description = "IDs of accounts created by this module, keyed by the caller's accounts map keys."
-  value       = { for key, account in aws_organizations_account.this : key => account.id }
+output "region_guardrail_policy_arn" {
+  description = "ARN of the service control policy attached to each environment OU."
+  value       = aws_organizations_policy.region_guardrail.arn
 }
 
-output "cloudtrail_arn" {
-  description = "ARN of the organization-wide CloudTrail trail."
-  value       = aws_cloudtrail.organization.arn
-}
-
-output "guardrail_policy_id" {
-  description = "ID of the region and audit-protection SCP attached to each environment OU."
-  value       = aws_organizations_policy.workload_guardrails.id
+output "account_names_by_environment" {
+  description = "Suggested account names following nwd-<platform>-<env>; account vending is not performed by this module."
+  value       = local.account_names
 }

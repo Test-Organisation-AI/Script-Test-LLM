@@ -1,19 +1,24 @@
 output "log_group_name" {
-  description = "Name of the protected CloudWatch Logs group."
+  description = "Name of the CloudWatch application log group."
   value       = aws_cloudwatch_log_group.this.name
 }
 
 output "log_group_arn" {
-  description = "ARN of the CloudWatch Logs group."
+  description = "ARN of the CloudWatch application log group."
   value       = aws_cloudwatch_log_group.this.arn
 }
 
 output "kms_key_arn" {
-  description = "ARN of the customer-managed KMS key encrypting the log group."
-  value       = aws_kms_key.logs.arn
+  description = "KMS key ARN protecting the log group."
+  value       = local.kms_key_arn
 }
 
-output "subscription_filter_name" {
-  description = "Name of the central logging subscription filter."
-  value       = aws_cloudwatch_log_subscription_filter.central.name
+output "error_alarm_arn" {
+  description = "ARN of the application error metric alarm."
+  value       = aws_cloudwatch_metric_alarm.errors.arn
+}
+
+output "alarm_topic_arn" {
+  description = "SNS topic ARN used for alarm and OK actions. Add an approved notification subscription separately."
+  value       = local.alarm_topic_arn
 }

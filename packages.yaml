@@ -9,20 +9,13 @@ packages:
   version: 0.1.0
   implements:
   - PAT-029
-  - PAT-027
   inputs_required:
   - region
   - business_platform
   - environment
-  - name_component
   - service_class
-  - kms_key_arn
-  - destination_vault_arn
-  - backup_service_role_arn
-  - restore_testing_role_arn
-  - restore_test_resource_type
-  - restore_test_resource_arns
-  - notification_topic_arn
+  - backup_schedule
+  - cross_account_vault_arn
   - tags
   owner: Sai Charan
   status: Active
@@ -41,21 +34,23 @@ packages:
   - PAT-005
   - PAT-032
   - PAT-034
+  - PAT-035
   - PAT-037
   - PAT-045
   inputs_required:
-  - region
+  - client_id
   - platform
   - environment
-  - ami_id
-  - instance_type
-  - subnet_id
+  - component
+  - region
   - vpc_id
-  - source_security_group_ids
-  - egress_cidr_blocks
+  - subnet_ids
   - instance_profile_name
   - kms_key_arn
+  - instance_type
+  - root_volume_size_gib
   - service_class
+  - data_classification
   - tags
   owner: Sai Charan
   status: Active
@@ -69,17 +64,16 @@ packages:
   implements:
   - PAT-004
   - PAT-032
-  - PAT-037
   inputs_required:
-  - platform
+  - region
+  - business_platform
   - environment
   - component
-  - deployment_region
-  - assume_role_policy
-  - policy_document
+  - trusted_principal_arns
+  - oidc_provider_arn
+  - oidc_subjects
+  - policy_statements
   - permissions_boundary_arn
-  - policy_description
-  - max_session_duration_seconds
   - tags
   owner: Sai Charan
   status: Active
@@ -92,14 +86,14 @@ packages:
   version: 0.1.0
   implements:
   - PAT-034
+  - PAT-045
   inputs_required:
   - region
-  - platform
+  - business_platform
   - environment
+  - component
   - service_class
   - tags
-  - component
-  - description
   owner: Sai Charan
   status: Active
 - id: PKG-AWS-LANDING-ZONE
@@ -112,16 +106,13 @@ packages:
   implements:
   - PAT-001
   - PAT-003
-  - PAT-004
-  - PAT-005
   - PAT-037
-  - PAT-045
   inputs_required:
   - region
-  - accounts
+  - approved_regions
+  - platform
+  - environments
   - tags
-  - central_log_bucket_name
-  - central_log_kms_key_arn
   owner: Sai Charan
   status: Active
 - id: PKG-AWS-LOAD-BALANCER
@@ -132,26 +123,24 @@ packages:
   source_url: https://github.com/Test-Organisation-AI/Script-Test-LLM/tree/Terraform-Modules/modules/aws/load-balancer
   version: 0.1.0
   implements:
+  - PAT-001
   - PAT-002
   - PAT-003
+  - PAT-004
+  - PAT-005
   - PAT-026
+  - PAT-032
   inputs_required:
   - region
   - platform
   - environment
-  - component
+  - service_class
+  - internal
   - vpc_id
   - subnet_ids
-  - internal
-  - ingress_cidrs
-  - target_security_group_id
-  - target_port
-  - target_type
-  - health_check_path
   - certificate_arn
-  - web_acl_arn
-  - access_logs_bucket_name
-  - access_logs_prefix
+  - waf_web_acl_arn
+  - log_bucket_name
   - tags
   owner: Sai Charan
   status: Active
@@ -164,16 +153,18 @@ packages:
   version: 0.1.0
   implements:
   - PAT-042
+  - PAT-043
   inputs_required:
+  - client_id
   - region
   - platform
+  - environment_code
   - environment
   - component
   - service_class
-  - data_classification
+  - kms_key_arn
+  - alarm_topic_arn
   - tags
-  - central_logging_destination_arn
-  - subscription_role_arn
   owner: Sai Charan
   status: Active
 - id: PKG-AWS-SQL-DATABASE
@@ -186,22 +177,17 @@ packages:
   implements:
   - PAT-020
   - PAT-026
+  - PAT-029
   inputs_required:
   - region
-  - platform
+  - business_platform
   - environment
-  - component
   - service_class
-  - engine_version
-  - instance_class
-  - database_name
-  - master_username
-  - kms_key_id
+  - subnet_ids
   - db_subnet_group_name
-  - vpc_security_group_ids
-  - backup_vault_name
-  - immutable_backup_vault_arn
-  - backup_role_arn
+  - vpc_id
+  - security_group_ids
+  - kms_key_arn
   - tags
   owner: Sai Charan
   status: Active
@@ -213,24 +199,22 @@ packages:
   source_url: https://github.com/Test-Organisation-AI/Script-Test-LLM/tree/Terraform-Modules/modules/aws/vm
   version: 0.1.0
   implements:
-  - PAT-014
   - PAT-038
   inputs_required:
-  - tenant_id
-  - platform
-  - environment
   - region
-  - ami_id
+  - business_platform
+  - environment
+  - component
+  - service_class
   - instance_type
+  - ami_id
+  - vpc_id
   - subnet_id
-  - security_group_ids
   - kms_key_arn
+  - instance_profile_name
   - root_volume_size
-  - owner
-  - cost_centre
-  - application
-  - business_unit
-  - data_classification
+  - deletion_protection
+  - user_data
   - tags
   owner: Sai Charan
   status: Active

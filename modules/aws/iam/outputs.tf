@@ -1,5 +1,5 @@
 output "role_name" {
-  description = "Name of the created IAM role."
+  description = "IAM role name following nwd-<platform>-<env>-<component>."
   value       = aws_iam_role.this.name
 }
 
@@ -8,7 +8,7 @@ output "role_arn" {
   value       = aws_iam_role.this.arn
 }
 
-output "policy_arn" {
-  description = "ARN of the created customer-managed IAM policy attached to the role."
-  value       = aws_iam_policy.this.arn
+output "role_id" {
+  description = "Unique IAM role ID."
+  value       = aws_iam_role.this.id
 }

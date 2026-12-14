@@ -1,92 +1,68 @@
-# AWS landing zone baseline
+# AWS landing-zone foundation
 
-This module creates an AWS Organization with consolidated features enabled, a `Workloads` OU and environment OUs, caller-specified workload accounts, an SCP attached to each environment OU, and an organization-wide multi-region CloudTrail trail. It is an account and governance scaffold, not a complete AWS Control Tower deployment or a substitute for centrally operated identity, network, security, backup, or SIEM services.
+This module creates AWS Organizations OUs for the configured environments and attaches a service control policy to each one. The policy denies actions outside the approved AWS regions and prevents an account in a governed OU from leaving the organization. OUs and the policy are tagged with the supplied tag map plus the `ClientIdentifier` and `Name` tags.
 
-## Prerequisites and operational scope
+This is a focused governance component, not a complete landing zone or an AWS account-vending module. The caller must use the AWS provider configured for the management account or an appropriately delegated administrator, with Organizations SCPs enabled. The `region` input validates the caller's provider region; the Organizations resources themselves are global. The SCP is the enforcement mechanism for workload regions in accounts governed by the OUs.
 
-- Run from the AWS Organizations management account with permissions to create Organizations resources, accounts, SCPs, and an organization CloudTrail trail. The caller configures the AWS provider; configure it in the same approved region supplied through `region`.
-- Create or import an AWS Organization only in the intended management account. This module manages the Organization resource and enables SCP policy type; coordinate with existing Organizations and Control Tower governance before applying.
-- Provide a separately managed central log archive bucket and customer-managed KMS key. Before applying, configure the bucket policy for organization CloudTrail delivery and the KMS key policy for CloudTrail. The external archive must provide the client-required immutable retention and separate log-archive-account controls.
-- Account creation requires a unique, valid email address for every account. The configured `OrganizationAccountAccessRole` is an administrative cross-account role; restrict its use and follow the client's federated, just-in-time access process.
-- The module does not provision Control Tower, IAM Identity Center/Entra federation, GitLab OIDC roles, a hub VPC/Transit Gateway, Direct Connect or VPN, AWS Config recorders, GuardDuty/Security Hub organization administration, Sentinel connectors, AWS Backup plans/vaults, budgets, or ServiceNow registration. Integrate these centrally managed services before workload use.
-- Account creation and SCP propagation can take time. Do not treat a successful Terraform apply as proof that the full landing-zone controls or account-level integrations are operational.
-
-## Inputs
-
-| Name | Type | Default | Description |
-| --- | --- | --- | --- |
-| `region` | `string` | `eu-west-1` | Approved AWS region associated with the deployment. Must be `eu-west-1` or `eu-central-1`; configure the caller's provider consistently. |
-| `accounts` | `map(object({ platform = string, environment = string, email = string }))` | — | Accounts to create, keyed by a stable identifier. Platform values are `fin`, `hr`, `eng`, `mfg`, `ops`, `prc`, `cus`, or `ent`. Environment values are `Development`, `Staging / UAT`, `Production`, or `Disaster recovery`. Use one Development account per platform for shared Development/Test. |
-| `tags` | `map(string)` | — | Tags for resources and accounts. Requires `Owner`, `CostCentre`, `Environment`, `Application`, `BusinessUnit`, `DataClassification`, `cost-center`, `owner`, `environment`, `business-platform`, `data-classification`, and `service-class`. Cost center and classification aliases must agree. |
-| `central_log_bucket_name` | `string` | — | Existing central CloudTrail archive bucket name. |
-| `central_log_kms_key_arn` | `string` | — | Existing customer-managed KMS key ARN for CloudTrail log encryption. |
-
-## Outputs
-
-| Name | Description |
-| --- | --- |
-| `organization_id` | AWS Organizations ID. |
-| `workloads_ou_id` | Workloads OU ID. |
-| `environment_ou_ids` | Environment OU IDs. |
-| `account_ids` | Created account IDs keyed by the input map keys. |
-| `cloudtrail_arn` | Organization-wide CloudTrail ARN. |
-| `guardrail_policy_id` | SCP ID attached to the environment OUs. |
-
-## Example
+## Usage
 
 ```hcl
-module "landing_zone" {
-  source = "./modules/landing-zone"
+module "landing_zone_foundation" {
+  source = "path/to/this/module"
 
-  region = "eu-west-1"
-
-  accounts = {
-    finance_nonprod = {
-      platform    = "fin"
-      environment = "Development"
-      email       = "aws-finance-nonprod@example.invalid"
-    }
-    finance_prod = {
-      platform    = "fin"
-      environment = "Production"
-      email       = "aws-finance-prod@example.invalid"
-    }
-  }
+  region   = "eu-west-1"
+  platform = "fin"
 
   tags = {
-    Owner             = "Cloud Platform Operations"
-    CostCentre        = "CC-1100"
-    Environment       = "Development"
-    Application       = "LandingZone"
-    BusinessUnit      = "Finance"
-    DataClassification = "Internal"
-    cost-center       = "CC-1100"
-    owner             = "Cloud Platform Operations"
-    environment       = "Development"
-    business-platform = "fin"
+    Owner               = "cloud-platform"
+    CostCentre          = "CC-1100"
+    Environment         = "Development"
+    Application         = "foundation"
+    BusinessUnit        = "Finance"
+    DataClassification  = "Internal"
+    cost-center         = "CC-1100"
+    owner               = "cloud-platform"
+    environment         = "Development"
+    business-platform   = "fin"
     data-classification = "Internal"
-    service-class     = "Silver"
+    service-class       = "Silver"
   }
-
-  central_log_bucket_name  = "existing-central-log-archive"
-  central_log_kms_key_arn = "arn:aws:kms:eu-west-1:111122223333:key/replace-with-existing-key-id"
 }
 ```
 
-Replace example account emails, tags, and key ARN with approved values. Do not put credentials or secrets in Terraform configuration. The example ARN is illustrative only; account identifiers and key IDs must be supplied by the consuming estate.
+## Inputs
 
-## Naming, residency, and service class
+| Name | Default | Description |
+| --- | --- | --- |
+| `region` | `eu-west-1` | Caller-configured AWS provider region; validated against the approved locations. |
+| `approved_regions` | `eu-west-1`, `eu-central-1` | Regions permitted by the attached SCP. |
+| `platform` | `ent` | Approved business-platform slug used to produce account-name suggestions. |
+| `environments` | Development, Staging / UAT, Production, Test, Disaster recovery | Environment OUs to create beneath the Organizations root. |
+| `tags` | Required keys populated with safe placeholders | Tags applied to created OUs and the policy. Both organisation-mandated and client-required key spellings are required. Cost-center values are validated against the approved platform values. |
 
-Account names follow the client pattern `nwd-<platform>-<env>`; the module creates `Workloads` and environment OUs beneath the Organizations root. `region` is validated against the AWS-approved locations from `LOC-AWS` (`eu-west-1`, `eu-central-1`), with `eu-west-1` as the default. This region constraint does not configure the caller's provider or relocate the central logging bucket/key; verify their locations and policies independently. The SCP denies requests outside the same two AWS regions, subject to its global-service exceptions.
+## Outputs
 
-The `service-class` tag must be Bronze, Silver, or Gold, and Production accounts cannot be tagged Bronze. Class-specific backup retention and restore testing (Bronze 7 days/quarterly, Silver 30 days/quarterly, Gold 90 days/monthly) must be implemented in the separate AWS Backup platform. Production service-class eligibility is consistent with the client's Silver/Gold rule. This module does not implement account-level availability targets, backup deletion protection, or zone redundancy.
+- `organization_id`: AWS Organizations ID.
+- `environment_ou_ids`: environment-to-OU-ID map.
+- `region_guardrail_policy_arn`: attached SCP ARN.
+- `account_names_by_environment`: suggested `nwd-<platform>-<env>` account names. No accounts are created by this module.
 
-## Rules and patterns applied
+## Client decisions and integrations
 
-The module implements the AWS-specific account hierarchy and approved-region choices, applies an SCP to environment OUs to deny unapproved regions and selected audit-service disable/delete actions, creates an organization-wide validated CloudTrail trail, requires a supplied customer-managed log key, and validates client and organisation tags. CLI-007/008, CLI-010, CLI-013/014/016/017, LZ-IAM-01 through LZ-IAM-06, LZ-NET-01/03/04/05/06, LZ-SEC-01/02/03, LZ-LOG-02/03, LZ-KEY-02, LZ-BCK-01 through LZ-BCK-04, and LZ-OPS-01 through LZ-OPS-03 require integrations or operational processes outside this module; see prerequisites above. APR-01 through APR-06 are approval workflow requirements and must be enforced by the client's change and deployment process, not by these infrastructure resources.
+- Account placement decisions require one OU per environment, one account per business platform and environment, and shared non-production account placement for Development and Test. This module creates the environment OUs only; account vending, moving accounts into OUs, and the shared non-production account mapping must be handled by the organisation's account-vending workflow.
+- Naming uses the client identifier `nwd` and the `nwd-<platform>-<env>[-<component>]` convention. The suggested account names are outputs; they are not account resources.
+- The region input and SCP use the approved AWS locations `eu-west-1` and `eu-central-1`, with Ireland as the default. Personal-data workloads must remain in approved EU locations. The AWS provider is configured by the caller, not by this module.
+- Required tag keys include the organisation's `Owner`, `CostCentre`, `Environment`, `Application`, `BusinessUnit`, and `DataClassification`, along with the client-standard keys `cost-center`, `owner`, `environment`, `business-platform`, `data-classification`, and `service-class`. The two cost-center keys must contain an approved value from FIN-PLATFORMS.
+- Configure Terraform state outside this module using the organisation's Azure Storage backend, with separate encrypted, locked, versioned state per environment. This module intentionally has no backend block.
+- The existing `modules/aws/landing-zone` should remain the primary account-vending and landing-zone implementation. Use this module only where its OU and region-guardrail resources are not already provisioned; do not deploy duplicate OUs or SCPs. Integrate the existing AWS IAM, key-vault, backup, and monitoring modules for identity, customer-managed keys, backup, and monitoring. Configure federation, GuardDuty, Config, Security Hub, CloudTrail delivery to the immutable log archive, Sentinel forwarding, budgets, ServiceNow CMDB registration, and the hub-and-spoke network through the existing platform modules and organisation-level controls.
+- This module does not configure workload encryption, logging destinations, backup retention, WAF, private endpoints, TLS endpoints, or role federation. Workloads and their platform modules must provide those controls as applicable; this module does not certify compliance.
 
-This module follows baseline patterns PAT-001, PAT-003, PAT-004, PAT-005, PAT-037, and PAT-045. Identity federation, hybrid connectivity, and additional compliance evidence are integration responsibilities. The module is designed to support applicable CIS AWS Foundations, CIS Controls, ISO 27001, GDPR, HIPAA, and PCI-DSS controls; it does not certify compliance.
+## Rules and patterns
 
-## Provider recommendations
+The module enforces the approved AWS locations through input validation and an OU-attached SCP, validates the client platform slug and cost-center tags, applies the required tag keys, and uses the client identifier and naming convention. It creates environment OUs for account/environment isolation. Approval workflows are operational process requirements and are not infrastructure resources.
 
-Uses AWS Organizations SCP guardrails, customer-managed KMS encryption and CloudTrail log-file validation, multi-region organization audit logging, and separate account boundaries. These align with AWS Well-Architected security, reliability, and operational excellence guidance and the AWS Security Reference Architecture. Review SCP effects, central logging permissions, trail delivery, KMS rotation, archive immutability, and alerting continuously. Terraform state must use the organisation's encrypted, locked, versioned Azure Storage backend as configured by the caller; no backend or provider block is included in this module.
+The module follows the applicable parts of baseline patterns PAT-001 (Cloud Landing Zone), PAT-003 (Multi-Account / Subscription Segmentation), and PAT-037 (Policy-as-Code Guardrails). The broader identity, network, logging, backup, and compliance capabilities described by the landing-zone and other existing modules must be deployed and verified separately.
+
+## Operational notes
+
+The AWS Organizations root must already exist and the deployment identity must have permission to manage OUs and SCPs. Before applying, confirm SCPs are enabled, ensure all required AWS service operations and global-service calls are compatible with the region restriction, and confirm the target accounts are placed beneath the created OUs. Changes to the approved region list affect every account under these OUs. Use the client's approved pipeline and approval process for changes, and review the resulting policy with the Cloud Design Authority before production use.

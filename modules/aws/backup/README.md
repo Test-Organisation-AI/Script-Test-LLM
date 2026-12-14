@@ -1,84 +1,81 @@
 # AWS Backup module
 
-Creates an AWS Backup vault with customer-managed KMS encryption and vault lock, a service-class-tag-selected backup plan, a copy to a separate backup account, scheduled restore testing, and SNS notifications for backup, copy, or restore failures. Names follow `nwd-<platform>-<environment>-<component>`. Configure the caller's AWS provider for the same region supplied to `region`; this module does not configure a provider.
+Creates an AWS Backup vault encrypted with a customer-managed AWS KMS key, a scheduled backup plan, a tag-based selection, and an AWS Backup service role. Vault retention is locked and retention follows the selected service class: Bronze is 7 days, Silver is 30 days, and Gold is 90 days. The default service class is Silver.
 
-## Inputs
-
-| Name | Description |
-|---|---|
-| `region` | Must be `eu-west-1` or `eu-central-1`; must match the caller's AWS provider region. |
-| `business_platform` | Approved code: `fin`, `hr`, `eng`, `mfg`, `ops`, `prc`, `cus`, or `ent`. |
-| `environment` | `Development`, `Staging / UAT`, `Production`, `Test`, or `Disaster recovery`. |
-| `name_component` | 1-20 lowercase letters, digits, or hyphens. |
-| `service_class` | `Bronze`, `Silver`, or `Gold`; Production permits only Silver or Gold. |
-| `kms_key_arn` | Customer-managed KMS key ARN for the source vault. |
-| `destination_vault_arn` | Destination backup-account vault ARN. The destination must be in an approved EU region, immutable, and configured to trust the source account. |
-| `backup_service_role_arn` | Existing AWS Backup service role ARN. |
-| `restore_testing_role_arn` | Existing restore-testing role ARN. |
-| `restore_test_resource_type` | AWS Backup resource type used by the restore test selection. |
-| `restore_test_resource_arns` | Non-empty list of protected resource ARNs to test. |
-| `notification_topic_arn` | SNS topic ARN whose subscribers/integration deliver alerts to ServiceNow and the organisation's monitoring/SIEM workflow. |
-| `tags` | Tag map including all mandatory keys. Cost-center values and classification values are validated; `service-class` must match the selected class. |
-
-The required tag keys are `Owner`, `CostCentre`, `Environment`, `Application`, `BusinessUnit`, `DataClassification`, `owner`, `cost-center`, `environment`, `business-platform`, `data-classification`, and `service-class`. The duplicate-looking keys preserve the organisation's mandatory tag names as well as the client's separately specified tag standard. `CostCentre` and `cost-center` are restricted to the approved FIN-PLATFORMS codes.
-
-## Outputs
-
-- `backup_vault_arn`: source vault ARN.
-- `backup_plan_id`: backup plan ID.
-- `restore_testing_plan_arn`: restore testing plan ARN.
-- `retention_days`: retention selected for the service class.
-
-## Rules and patterns applied
-
-- `LOC-AWS`, `CLI-003`, `CLI-021`, and `CTL-DAT-001`: region input is limited to the approved EU AWS locations; the caller must use that same region. Cross-region copies must also remain in the approved EU estate.
-- `LZ-ORG-04`, `CLI-001`: resource names use the `nwd-<platform>-<environment>-<component>` convention.
-- `SLA-Bronze`, `SLA-Silver`, `SLA-Gold`, `POL-SLA-01`, `LZ-BCK-03`, and `CTL-BCK-001`: Bronze/Silver/Gold retention is 7/30/90 days; Production requires Silver or Gold. Bronze backups run daily; Silver and Gold backups run hourly.
-- `CLI-012`, `LZ-KEY-01`, `LZ-KEY-02`, `CTL-ENC-001`, `PAT-BCDR-001-R03`: a customer-managed KMS key is required for the source vault. Key ownership and yearly automatic rotation must be maintained under the organisation's KMS controls.
-- `CLI-017`, `LZ-BCK-01`, `LZ-BCK-02`, `PAT-BCDR-001-R02`, `PAT-029`: backups copy to a separate-account vault. The destination vault's immutability, key, and access policy are external prerequisites.
-- `PAT-BCDR-001-R01`, `CLI-018`, `LZ-FIN-02`, `FIN-PLATFORMS`, `CTL-FIN-001`: backup selection is by `service-class` tag and required tags and cost centers are validated. Protected source resources must carry the matching `service-class` tag.
-- `PAT-BCDR-001-R04`, `CTL-BCK-001`: a restore-testing plan is scheduled quarterly for Bronze/Silver and monthly for Gold. Configure supported resource ARNs and an appropriately scoped role. AWS Backup records test job outcomes; operational teams must retain and review those results.
-- `PAT-BCDR-001-R06`: vault lock prevents deletion before the configured minimum retention. AWS Backup vault lock does not implement an approval workflow or guarantee two-person authorization; apply the organisation's separate privileged-access controls.
-- `PAT-BCDR-001-R07`, `CLI-016`, `CTL-OPS-001`: job-failure notifications go to the supplied SNS topic; the topic's subscribers must deliver them to ServiceNow and register/manage the relevant CIs.
-- `CLI-014`, `LZ-LOG-01`, `LZ-LOG-02`, `LZ-LOG-03`, `CTL-LOG-001`, `FRAMEWORKS`: audit, backup, and security events must be forwarded through the existing organisation-wide CloudTrail/logging integration to Microsoft Sentinel, retaining logs according to the 90-day hot/one-year archive policy. This module does not create a trail, log archive, or SIEM connector.
-- `CLI-008`, `CLI-022`, `CLI-023`, `CLI-024`, `CLI-025`, `LZ-ORG-01`, `LZ-ORG-02`, `LZ-ORG-03`, `LZ-IAM-03`, `LZ-IAM-05`, `LZ-IAM-06`, `LZ-OPS-01`, `LZ-OPS-03`: use federated, short-lived pipeline access and externally managed roles; deploy per platform/environment account through the approved Terraform pipeline, maintain separated environments and state, register CIs, and use the Cloud Design Authority and support process. These organisation-wide controls are not provisioned by this resource module.
-- `APR-01` through `APR-06`: follow the documented Platform Owner, Finance Officer, Security Officer, Product Owner, and CCoE approval workflow when applicable; approvals are not infrastructure resources.
-- `PAT-029` (Backup and Restore) and `PAT-027` (Pilot Light / Warm Standby): scheduled encrypted backups and a separate-region copy support recovery preparation. A tested workload failover is not created here.
+The module uses the `nwd-<platform>-<env>-backup` naming convention and defaults to `eu-west-1`. Configure the caller's AWS provider for the same region as `var.region`; the module checks that the selected provider region matches. Approved regions are `eu-west-1` (Ireland) and `eu-central-1` (Frankfurt). Although the organisation lists EU and US as broad regions, the approved-location rule and personal-data residency control restrict this module to the listed EU AWS regions.
 
 ## Usage
 
 ```hcl
 module "backup" {
-  source = "./modules/backup"
+  source = "./modules/aws/backup"
 
-  region                    = "eu-west-1"
-  business_platform         = "fin"
-  environment               = "Production"
-  name_component            = "payments"
-  service_class             = "Gold"
-  kms_key_arn               = var.backup_kms_key_arn
-  destination_vault_arn     = var.destination_backup_vault_arn
-  backup_service_role_arn   = var.backup_service_role_arn
-  restore_testing_role_arn  = var.restore_testing_role_arn
-  restore_test_resource_type = "EBS"
-  restore_test_resource_arns = var.restore_test_resource_arns
-  notification_topic_arn    = var.backup_notifications_topic_arn
+  region           = "eu-west-1"
+  business_platform = "fin"
+  environment      = "Production"
+  service_class    = "Gold"
 
   tags = {
-    Owner              = "Payments"
-    CostCentre         = "CC-1100"
-    Environment        = "Production"
-    Application        = "Payments"
-    BusinessUnit       = "Finance"
-    DataClassification = "Confidential"
-    owner              = "Payments"
-    cost-center        = "CC-1100"
-    environment        = "Production"
-    business-platform  = "fin"
-    data-classification = "Confidential"
-    service-class      = "Gold"
+    Owner                 = "platform-team"
+    CostCentre            = "CC-1100"
+    Environment           = "Production"
+    Application           = "payments"
+    BusinessUnit          = "fin"
+    DataClassification    = "Confidential"
+    "cost-center"         = "CC-1100"
+    "owner"               = "platform-team"
+    "environment"         = "Production"
+    "business-platform"   = "fin"
+    "data-classification" = "Confidential"
+    "service-class"       = "Gold"
   }
+
+  # Supply the ARN of the locked vault in the separate backup account
+  # to enable the cross-account copy action.
+  cross_account_vault_arn = "arn:aws:backup:eu-west-1:111122223333:backup-vault:central-backup"
 }
 ```
 
-Supply ARNs and role policies through the approved estate configuration; do not put credentials in Terraform. Verify that the destination vault is in an approved EU region, is locked and encrypted with its own customer-managed key, and allows the source account to copy recovery points. Configure the SNS topic integration and test restore outcomes, cross-account recovery, and workload failover before production use.
+The example ARN is illustrative only; replace it with the destination vault ARN. No provider configuration or credentials belong in this module. Use the caller's federated deployment identity and the approved Terraform pipeline.
+
+## Inputs
+
+| Name | Default | Description |
+|---|---|---|
+| `region` | `eu-west-1` | Approved AWS region; must match the AWS provider region. |
+| `business_platform` | `fin` | Approved platform code used in naming and tags. |
+| `environment` | `Development` | Organisation environment. Production accepts only Silver or Gold. |
+| `service_class` | `Silver` | Backup retention class: Bronze 7 days, Silver 30 days, Gold 90 days. |
+| `backup_schedule` | `cron(0 5 * * ? *)` | Daily AWS Backup schedule at 05:00 UTC. |
+| `cross_account_vault_arn` | `null` | Optional destination vault in the separate backup account. Configure the destination vault, permissions, immutability, and any cross-region design outside this module. |
+| `tags` | Mandatory keys with placeholders | Tag map. All organisation and client-required keys must be present; cost centers, classifications, platform, and service class are validated. |
+
+## Outputs
+
+| Name | Description |
+|---|---|
+| `backup_vault_arn` | Encrypted, retention-locked vault ARN. |
+| `backup_plan_arn` | Backup plan ARN. |
+| `backup_role_arn` | Role assumed by AWS Backup. |
+| `retention_days` | Retention selected for the service class. |
+| `kms_key_arn` | Customer-managed KMS key ARN. |
+
+## Defaults and operational dependencies
+
+- When no key input is supplied, the module creates a KMS customer-managed key and alias, enables annual automatic rotation, and prevents Terraform from destroying the key. The vault uses this key. Key ownership, access controls, and recovery procedures remain the responsibility of the client Security team.
+- When no role input is supplied, the module creates a narrowly purposed AWS Backup role and attaches the AWS-managed backup and restore service policies.
+- AWS Backup selects resources carrying the exact `service-class` tag value. Workload resources must be tagged accordingly; the selection does not discover untagged resources.
+- The optional cross-account copy is not enabled when `cross_account_vault_arn` is null. The separate backup account must supply its destination vault, vault lock, permissions, and monitoring. Production adoption must wire this destination to meet the separate-account immutable-copy requirement.
+- Vault lock is configured in compliance mode (no changeable-for-days setting) with the selected class retention as its minimum. Compliance-mode vault lock is intentionally difficult or impossible to reverse after AWS's grace period; review retention and recovery requirements before applying. Terraform also prevents destroying the lock configuration.
+- Restore-test schedules/results, ServiceNow failure notifications, central Sentinel integration, cross-region failover, and CMDB registration are operational integrations and are not provisioned here. Connect the existing monitoring and backup-account services and evidence restore tests before production approval.
+- The organisation already lists `modules/aws/backup`. Reconcile this implementation with that existing module rather than deploying a duplicate backup stack; review its current interface and state before adopting or migrating resources.
+
+## Rules and patterns applied
+
+The module enforces the AWS approved-location restriction, the `nwd` client naming prefix, required organisation and client tags, approved cost centers and data classifications, customer-managed vault encryption, service-class retention, and Silver/Gold-only Production workloads. It follows the AWS backup service and retention decisions; cross-account copy and restore-test operations require the external integrations described above. No internet-facing resources are created.
+
+Applied client rules include `CLI-001`, `CLI-003`, `CLI-012`, `CLI-017`, `CLI-018`, `CLI-020`, `CLI-021`, `LOC-AWS`, `SLA-Bronze`, `SLA-Silver`, `SLA-Gold`, `POL-SLA-01`, `FIN-PLATFORMS`, `LZ-BCK-01`, `LZ-BCK-02`, `LZ-BCK-03`, `LZ-BCK-04`, `LZ-KEY-01`, `LZ-KEY-02`, `CTL-ENC-001`, `CTL-BCK-001`, `CTL-DAT-001`, and `PAT-BCDR-001-R01` through `PAT-BCDR-001-R06`. ServiceNow alerting and CMDB registration are documented external dependencies rather than claimed as provisioned controls.
+
+Baseline pattern `PAT-029` (Backup and Restore) is followed through scheduled encrypted backups and a locked vault. The provider recommendations follow AWS Well-Architected security, reliability, cost optimisation, and operational excellence guidance through customer-managed encryption, retention-aligned backups, and tag-based ownership.
+
+Review this module alongside the client approval workflow, the AWS landing zone, and the existing central logging/monitoring and backup-account implementations before production use.

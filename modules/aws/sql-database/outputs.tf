@@ -1,29 +1,29 @@
-output "database_arn" {
-  description = "ARN of the RDS database."
+output "db_instance_id" {
+  description = "RDS database instance identifier."
+  value       = aws_db_instance.this.id
+}
+
+output "db_instance_arn" {
+  description = "RDS database instance ARN."
   value       = aws_db_instance.this.arn
 }
 
-output "database_identifier" {
-  description = "Generated database identifier following the nwd-platform-environment-component convention."
-  value       = aws_db_instance.this.identifier
-}
-
 output "endpoint" {
-  description = "Private RDS endpoint hostname."
+  description = "Private database endpoint hostname."
   value       = aws_db_instance.this.address
 }
 
 output "port" {
-  description = "PostgreSQL listener port."
+  description = "PostgreSQL connection port."
   value       = aws_db_instance.this.port
 }
 
-output "backup_plan_id" {
-  description = "AWS Backup plan ID configured with the selected service-class retention."
-  value       = aws_backup_plan.this.id
+output "database_name" {
+  description = "Initial database name."
+  value       = aws_db_instance.this.db_name
 }
 
-output "postgresql_log_group_name" {
-  description = "CloudWatch log group for PostgreSQL logs, retained for 90 days."
-  value       = aws_cloudwatch_log_group.postgresql.name
+output "kms_key_arn" {
+  description = "Customer-managed KMS key ARN used for storage and log encryption."
+  value       = local.effective_kms_key_arn
 }

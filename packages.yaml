@@ -191,6 +191,73 @@ packages:
   - tags
   owner: Sai Charan
   status: Active
+- id: PKG-AWS-STACK-REGULATED-SQL-DATABASE
+  name: regulated-sql-database-stack-aws
+  package_type: Terraform module
+  provider: AWS
+  source_type: GitHub
+  source_url: https://github.com/Test-Organisation-AI/Script-Test-LLM/tree/Terraform-Modules/stacks/aws/regulated-sql-database
+  version: 0.1.0
+  implements:
+  - key_vault
+  - sql_database
+  - monitoring
+  - backup
+  inputs_required:
+  - name_prefix
+  - region
+  - business_platform
+  - environment
+  - service_class
+  - database_name
+  - master_username
+  - instance_class
+  - allocated_storage
+  - max_allocated_storage
+  - subnet_ids
+  - db_subnet_group_name
+  - vpc_id
+  - security_group_ids
+  - backup_schedule
+  - cross_account_vault_arn
+  - tags
+  owner: Sai Charan
+  status: Active
+- id: PKG-AWS-STACK-REGULATED-VM-WORKLOAD
+  name: regulated-vm-workload-stack-aws
+  package_type: Terraform module
+  provider: AWS
+  source_type: GitHub
+  source_url: https://github.com/Test-Organisation-AI/Script-Test-LLM/tree/Terraform-Modules/stacks/aws/regulated-vm-workload
+  version: 0.1.0
+  implements:
+  - iam
+  - key_vault
+  - vm
+  - monitoring
+  - backup
+  inputs_required:
+  - region
+  - name_prefix
+  - business_platform
+  - environment
+  - service_class
+  - instance_type
+  - ami_id
+  - vpc_id
+  - subnet_id
+  - instance_profile_name
+  - root_volume_size
+  - deletion_protection
+  - trusted_principal_arns
+  - oidc_provider_arn
+  - permissions_boundary_arn
+  - alarm_topic_arn
+  - backup_schedule
+  - cross_account_vault_arn
+  - tags
+  owner: Sai Charan
+  status: Active
 - id: PKG-AWS-VM
   name: vm-aws
   package_type: Terraform module

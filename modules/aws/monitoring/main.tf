@@ -1,70 +1,80 @@
-locals {
-  # Client convention: nwd-<platform>-<env>[-<component>].
-  resource_name = lower(join("-", compact([
-    "nwd",
-    var.platform,
-    replace(lower(var.environment), "/[^a-z0-9-]/", "-"),
-    var.component
-  ])))
+data "aws_region" "current" {}
 
-  required_org_tag_keys = [
-    "Owner",
-    "CostCentre",
-    "Environment",
-    "Application",
-    "BusinessUnit",
-    "DataClassification"
-  ]
+data "aws_caller_identity" "current" {}
 
-  required_client_tag_keys = [
-    "cost-center",
-    "owner",
-    "environment",
-    "business-platform",
-    "data-classification",
-    "service-class"
-  ]
-
-  all_required_tag_keys = concat(local.required_org_tag_keys, local.required_client_tag_keys)
-}
-
-resource "aws_kms_key" "logs" {
-  description             = "Customer-managed key for ${local.resource_name} CloudWatch Logs"
-  enable_key_rotation     = true
-  deletion_window_in_days = 30
-
-  tags = merge(var.tags, {
-    Name = "${local.resource_name}-logs-key"
-  })
-
-  lifecycle {
-    prevent_destroy = true
+check "provider_region_matches_input" {
+  assert {
+    condition     = data.aws_region.current.name == var.region
+    error_message = "The configured AWS provider region must match var.region."
   }
 }
 
-resource "aws_kms_alias" "logs" {
-  name          = "alias/${local.resource_name}-logs"
-  target_key_id = aws_kms_key.logs.key_id
-}
-
-resource "aws_cloudwatch_log_group" "this" {
-  name              = "/${local.resource_name}"
-  retention_in_days = 90
-  kms_key_id        = aws_kms_key.logs.arn
+locals {
+  resource_name = "${var.client_id}-${var.platform}-${var.environment_code}-${var.component}"
+  log_group_name = "/${local.resource_name}"
 
   tags = merge(var.tags, {
     Name = local.resource_name
   })
 
+  alarm_topic_arn = var.alarm_topic_arn != null ? var.alarm_topic_arn : aws_sns_topic.this[0].arn
+  kms_key_arn     = var.kms_key_arn != null ? var.kms_key_arn : aws_kms_key.this[0].arn
+}
+
+resource "aws_kms_key" "this" {
+  count                   = var.kms_key_arn == null ? 1 : 0
+  description             = "Customer-managed key for ${local.log_group_name} CloudWatch logs"
+  enable_key_rotation     = true
+  deletion_window_in_days = 30
+  tags                    = local.tags
+
   lifecycle {
     prevent_destroy = true
   }
 }
 
-resource "aws_cloudwatch_log_subscription_filter" "central" {
-  name            = "${local.resource_name}-central-logging"
-  log_group_name  = aws_cloudwatch_log_group.this.name
-  filter_pattern  = ""
-  destination_arn = var.central_logging_destination_arn
-  role_arn        = var.subscription_role_arn
+resource "aws_cloudwatch_log_group" "this" {
+  name              = local.log_group_name
+  retention_in_days = 90
+  kms_key_id        = local.kms_key_arn
+  tags              = local.tags
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+resource "aws_cloudwatch_log_metric_filter" "errors" {
+  name           = "${local.resource_name}-errors"
+  log_group_name = aws_cloudwatch_log_group.this.name
+  pattern        = "ERROR"
+
+  metric_transformation {
+    name      = "ApplicationErrorCount"
+    namespace = "${var.client_id}/${var.platform}/${var.component}"
+    value     = "1"
+  }
+}
+
+resource "aws_sns_topic" "this" {
+  count             = var.alarm_topic_arn == null ? 1 : 0
+  name              = "${local.resource_name}-alarms"
+  kms_master_key_id = local.kms_key_arn
+  tags              = local.tags
+}
+
+resource "aws_cloudwatch_metric_alarm" "errors" {
+  alarm_name          = "${local.resource_name}-application-errors"
+  alarm_description   = "Application ERROR entries detected in ${local.log_group_name}."
+  namespace           = aws_cloudwatch_log_metric_filter.errors.metric_transformation[0].namespace
+  metric_name         = aws_cloudwatch_log_metric_filter.errors.metric_transformation[0].name
+  statistic           = "Sum"
+  period              = 300
+  evaluation_periods  = 1
+  threshold           = 1
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [local.alarm_topic_arn]
+  ok_actions          = [local.alarm_topic_arn]
+  tags                = local.tags
 }

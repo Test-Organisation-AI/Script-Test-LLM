@@ -1,107 +1,84 @@
+data "aws_organizations_organization" "current" {}
+
 locals {
-  account_environments = toset([for account in values(var.accounts) : account.environment])
-
-  environment_ou_ids = {
-    for environment in local.account_environments : environment => aws_organizations_organizational_unit.environment[environment].id
+  environment_slugs = {
+    for environment in var.environments : environment => trim(
+      replace(lower(environment), "/[^a-z0-9]+/", "-"),
+      "-"
+    )
   }
 
-  resource_tags = merge(var.tags, {})
-
+  # Account names follow the client convention nwd-<platform>-<env>.
   account_names = {
-    for key, account in var.accounts : key => "nwd-${lower(account.platform)}-${replace(replace(lower(account.environment), " / ", "-"), " ", "-")}"
+    for environment, slug in local.environment_slugs : environment => "nwd-${var.platform}-${slug}"
   }
-}
 
-resource "aws_organizations_organization" "this" {
-  feature_set          = "ALL"
-  enabled_policy_types = ["SERVICE_CONTROL_POLICY"]
-}
+  mandatory_tag_keys = [
+    "Owner",
+    "CostCentre",
+    "Environment",
+    "Application",
+    "BusinessUnit",
+    "DataClassification",
+    "cost-center",
+    "owner",
+    "environment",
+    "business-platform",
+    "data-classification",
+    "service-class",
+  ]
 
-resource "aws_organizations_organizational_unit" "workloads" {
-  name      = "Workloads"
-  parent_id = aws_organizations_organization.this.roots[0].id
-  tags      = local.resource_tags
-}
+  effective_tags = merge(var.tags, {
+    ClientIdentifier = "nwd"
+    Name             = "nwd-${var.platform}-organization"
+  })
 
-resource "aws_organizations_organizational_unit" "environment" {
-  for_each = local.account_environments
-
-  name      = replace(replace(lower(each.key), " / ", "-"), " ", "-")
-  parent_id = aws_organizations_organizational_unit.workloads.id
-  tags      = local.resource_tags
-}
-
-resource "aws_organizations_account" "this" {
-  for_each = var.accounts
-
-  name      = local.account_names[each.key]
-  email     = each.value.email
-  parent_id = local.environment_ou_ids[each.value.environment]
-  role_name = "OrganizationAccountAccessRole"
-  tags      = local.resource_tags
-
-  # Account closure is intentionally not part of normal Terraform deletion.
-  close_on_deletion = false
-}
-
-resource "aws_organizations_policy" "workload_guardrails" {
-  name        = "nwd-workload-guardrails"
-  description = "Restricts workload accounts to approved AWS regions and protects audit services."
-  type        = "SERVICE_CONTROL_POLICY"
-  content = jsonencode({
+  region_scp = {
     Version = "2012-10-17"
     Statement = [
       {
-        Sid    = "DenyUnapprovedRegions"
-        Effect = "Deny"
-        NotAction = [
-          "account:*", "aws-portal:*", "billing:*", "budgets:*", "cloudfront:*",
-          "globalaccelerator:*", "iam:*", "iam-identitycenter:*", "organizations:*",
-          "route53:*", "route53domains:*", "shield:*", "sts:*", "support:*", "waf:*",
-          "wafv2:*"
-        ]
+        Sid      = "DenyUnapprovedRegions"
+        Effect   = "Deny"
+        Action   = "*"
         Resource = "*"
         Condition = {
           StringNotEquals = {
-            "aws:RequestedRegion" = ["eu-west-1", "eu-central-1"]
+            "aws:RequestedRegion" = var.approved_regions
+          }
+          ArnNotLike = {
+            "aws:PrincipalARN" = "arn:aws:iam::*:role/AWSServiceRoleFor*"
           }
         }
       },
       {
-        Sid    = "ProtectAuditServices"
-        Effect = "Deny"
-        Action = [
-          "cloudtrail:DeleteTrail",
-          "cloudtrail:StopLogging",
-          "config:DeleteConfigurationRecorder",
-          "config:DeleteDeliveryChannel",
-          "config:StopConfigurationRecorder",
-          "guardduty:DeleteDetector"
-        ]
+        Sid      = "DenyLeavingOrganization"
+        Effect   = "Deny"
+        Action   = "organizations:LeaveOrganization"
         Resource = "*"
       }
     ]
-  })
-  tags = local.resource_tags
+  }
 }
 
-resource "aws_organizations_policy_attachment" "workload_guardrails" {
-  for_each = local.account_environments
+resource "aws_organizations_organizational_unit" "environment" {
+  for_each = toset(var.environments)
 
-  policy_id = aws_organizations_policy.workload_guardrails.id
-  target_id = aws_organizations_organizational_unit.environment[each.key].id
+  name      = "nwd-${local.environment_slugs[each.key]}"
+  parent_id = data.aws_organizations_organization.current.roots[0].id
+  tags      = local.effective_tags
 }
 
-resource "aws_cloudtrail" "organization" {
-  name                          = "nwd-organization-trail"
-  s3_bucket_name                = var.central_log_bucket_name
-  kms_key_id                    = var.central_log_kms_key_arn
-  is_organization_trail         = true
-  is_multi_region_trail         = true
-  include_global_service_events = true
-  enable_log_file_validation    = true
-  enable_logging                = true
-  tags                          = local.resource_tags
+resource "aws_organizations_policy" "region_guardrail" {
+  name        = "nwd-approved-regions"
+  description = "Restricts workload actions to ACME Bank approved AWS regions and prevents accounts from leaving the organization."
+  type        = "SERVICE_CONTROL_POLICY"
+  content     = jsonencode(local.region_scp)
+  tags        = local.effective_tags
+}
 
-  depends_on = [aws_organizations_organization.this]
+resource "aws_organizations_policy_attachment" "environment_region_guardrail" {
+  for_each = aws_organizations_organizational_unit.environment
+
+  policy_id = aws_organizations_policy.region_guardrail.id
+  target_id = each.value.id
 }

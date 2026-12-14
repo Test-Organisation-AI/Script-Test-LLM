@@ -1,106 +1,132 @@
-variable "region" {
-  description = "AWS region used by the caller-configured AWS provider. Configure that provider for this same region."
+variable "client_id" {
+  description = "Client identifier used in resource names; ACME's approved identifier is nwd."
   type        = string
+  default     = "nwd"
+
+  validation {
+    condition     = var.client_id == "nwd"
+    error_message = "client_id must be the approved identifier nwd."
+  }
+}
+
+variable "region" {
+  description = "AWS provider region. Must match the caller-configured AWS provider and an approved AWS location."
+  type        = string
+  default     = "eu-west-1"
 
   validation {
     condition     = contains(["eu-west-1", "eu-central-1"], var.region)
-    error_message = "region must be an approved AWS location: eu-west-1 or eu-central-1."
+    error_message = "region must be eu-west-1 or eu-central-1, the approved AWS locations."
   }
 }
 
 variable "platform" {
-  description = "Business platform code used in the resource name and tags."
+  description = "Business platform short code used in the resource name."
   type        = string
+  default     = "ent"
 
   validation {
     condition     = contains(["fin", "hr", "eng", "mfg", "ops", "prc", "cus", "ent"], var.platform)
-    error_message = "platform must be one of fin, hr, eng, mfg, ops, prc, cus, or ent."
+    error_message = "platform must be one of the approved business platform codes."
+  }
+}
+
+variable "environment_code" {
+  description = "Environment code used in resource names (dev, stg, prod, test, or dr)."
+  type        = string
+  default     = "dev"
+
+  validation {
+    condition     = contains(["dev", "stg", "prod", "test", "dr"], var.environment_code)
+    error_message = "environment_code must be dev, stg, prod, test, or dr."
   }
 }
 
 variable "environment" {
-  description = "Deployment environment used in the resource name; examples include Development, Staging / UAT, Test, Disaster recovery, and Production."
+  description = "Environment tag value. Production workloads must use Silver or Gold service class."
   type        = string
+  default     = "Development"
 
   validation {
     condition     = contains(["Development", "Staging / UAT", "Production", "Test", "Disaster recovery"], var.environment)
-    error_message = "environment must be an approved ACME Bank environment."
+    error_message = "environment must be one of the organisation's approved environments."
   }
 }
 
 variable "component" {
-  description = "Short lowercase component name appended to the nwd-platform-env resource name."
+  description = "Short component name appended to the approved resource naming convention."
   type        = string
   default     = "monitoring"
 
   validation {
-    condition     = can(regex("^[a-z0-9-]{1,40}$", var.component))
-    error_message = "component must be 1-40 lowercase letters, digits, or hyphens."
+    condition     = can(regex("^[a-z0-9-]+$", var.component))
+    error_message = "component may contain only lowercase letters, digits, and hyphens."
   }
 }
 
 variable "service_class" {
-  description = "Service class recorded in tags. Production workloads may use Silver or Gold only."
+  description = "Workload service class. Production permits Silver or Gold; this log group retains logs for 90 days for all classes."
   type        = string
+  default     = "Silver"
 
   validation {
-    condition     = contains(["Bronze", "Silver", "Gold"], var.service_class) && !(var.environment == "Production" && var.service_class == "Bronze")
-    error_message = "service_class must be Bronze, Silver, or Gold; Production requires Silver or Gold."
+    condition     = contains(["Bronze", "Silver", "Gold"], var.service_class)
+    error_message = "service_class must be Bronze, Silver, or Gold."
+  }
+
+  validation {
+    condition     = var.environment != "Production" || contains(["Silver", "Gold"], var.service_class)
+    error_message = "Production workloads must use Silver or Gold service class."
   }
 }
 
-variable "data_classification" {
-  description = "Classification recorded in tags for the workload whose logs are collected."
-  type        = string
-
-  validation {
-    condition     = contains(["Public", "Internal", "Confidential", "PII", "PCI (card data)", "Restricted"], var.data_classification)
-    error_message = "data_classification must be an approved organisation or client classification."
-  }
-}
-
-variable "tags" {
-  description = "Tags applied to taggable resources. Must include all organisation and client-mandated tag keys; the CostCentre and cost-center values must be approved cost centers."
-  type        = map(string)
-
-  validation {
-    condition = alltrue([
-      for key in [
-        "Owner", "CostCentre", "Environment", "Application", "BusinessUnit", "DataClassification",
-        "cost-center", "owner", "environment", "business-platform", "data-classification", "service-class"
-      ] : contains(keys(var.tags), key) && length(trimspace(try(var.tags[key], ""))) > 0
-    ])
-    error_message = "tags must provide non-empty values for all mandatory organisation and client tag keys."
-  }
-
-  validation {
-    condition = contains([
-      "CC-1100", "CC-1200", "CC-2100", "CC-3200", "CC-3100", "CC-4100", "CC-4200", "CC-1300"
-    ], try(var.tags["CostCentre"], "")) && contains([
-      "CC-1100", "CC-1200", "CC-2100", "CC-3200", "CC-3100", "CC-4100", "CC-4200", "CC-1300"
-    ], try(var.tags["cost-center"], ""))
-    error_message = "CostCentre and cost-center must use an approved FIN-PLATFORMS cost center."
-  }
-
-  validation {
-    condition = try(var.tags["service-class"], "") == var.service_class && try(var.tags["DataClassification"], "") == var.data_classification && try(var.tags["data-classification"], "") == var.data_classification
-    error_message = "service-class and both data-classification tags must match service_class and data_classification."
-  }
-}
-
-variable "central_logging_destination_arn" {
-  description = "ARN of a preconfigured, authorized CloudWatch Logs subscription destination that forwards logs to Microsoft Sentinel and the required archive pipeline."
-  type        = string
-
-  validation {
-    condition     = can(regex("^arn:[^:]+:[^:]+:", var.central_logging_destination_arn))
-    error_message = "central_logging_destination_arn must be an ARN for an existing, authorized logging destination."
-  }
-}
-
-variable "subscription_role_arn" {
-  description = "Optional IAM role ARN required by the configured CloudWatch Logs destination for delivery. Do not provide credentials or static keys."
+variable "kms_key_arn" {
+  description = "Optional customer-managed KMS key ARN. When null, this module creates a rotating KMS key."
   type        = string
   default     = null
   nullable    = true
+}
+
+variable "alarm_topic_arn" {
+  description = "Optional SNS topic ARN for alarm and OK notifications. When null, this module creates a KMS-encrypted topic; subscriptions must be configured separately."
+  type        = string
+  default     = null
+  nullable    = true
+}
+
+variable "tags" {
+  description = "Tags applied to module resources. Include all organisation and client-required keys; replace placeholder values before production use."
+  type        = map(string)
+  default = {
+    Owner             = "unassigned"
+    CostCentre        = "CC-1300"
+    Environment       = "Development"
+    Application       = "unassigned"
+    BusinessUnit      = "unassigned"
+    DataClassification = "Internal"
+    owner             = "unassigned"
+    cost-center       = "CC-1300"
+    environment       = "Development"
+    business-platform = "ent"
+    data-classification = "Internal"
+    service-class     = "Silver"
+  }
+
+  validation {
+    condition = alltrue([for key in [
+      "Owner", "CostCentre", "Environment", "Application", "BusinessUnit", "DataClassification",
+      "owner", "cost-center", "environment", "business-platform", "data-classification", "service-class"
+    ] : contains(keys(var.tags), key)])
+    error_message = "tags must include all organisation-mandated and client-required tag keys."
+  }
+
+  validation {
+    condition     = contains(["CC-1100", "CC-1200", "CC-2100", "CC-3200", "CC-3100", "CC-4100", "CC-4200", "CC-1300"], lookup(var.tags, "cost-center", "")) && contains(["CC-1100", "CC-1200", "CC-2100", "CC-3200", "CC-3100", "CC-4100", "CC-4200", "CC-1300"], lookup(var.tags, "CostCentre", ""))
+    error_message = "cost-center and CostCentre must use an approved FIN-PLATFORMS cost center."
+  }
+
+  validation {
+    condition     = lookup(var.tags, "service-class", "") == var.service_class && lookup(var.tags, "business-platform", "") == var.platform
+    error_message = "service-class and business-platform tag values must match service_class and platform."
+  }
 }

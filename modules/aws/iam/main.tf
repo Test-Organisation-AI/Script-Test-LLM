@@ -1,57 +1,72 @@
+data "aws_caller_identity" "current" {}
+
 locals {
-  environment_slugs = {
-    "Development"       = "dev"
-    "Staging / UAT"     = "staging"
-    "Production"        = "prod"
-    "Test"              = "test"
-    "Disaster recovery" = "dr"
+  approved_regions = ["eu-west-1", "eu-central-1"]
+  name             = "nwd-${var.business_platform}-${var.environment}-${var.component}"
+
+  # An unconfigured role remains assumable by no real principal.
+  trusted_principal_arns = length(var.trusted_principal_arns) > 0 ? var.trusted_principal_arns : ["arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/__UNCONFIGURED__"]
+
+  aws_trust_statement = {
+    Effect = "Allow"
+    Principal = {
+      AWS = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:root"
+    }
+    Action = "sts:AssumeRole"
+    Condition = {
+      ArnEquals = {
+        "aws:PrincipalArn" = local.trusted_principal_arns
+      }
+    }
   }
 
-  environment_slug = local.environment_slugs[var.environment]
-  name_parts       = compact(["nwd", var.platform, local.environment_slug, var.component])
-  role_name        = join("-", local.name_parts)
-  policy_name      = "${local.role_name}-policy"
+  oidc_trust_statements = var.oidc_provider_arn == null ? [] : [{
+    Effect = "Allow"
+    Principal = {
+      Federated = var.oidc_provider_arn
+    }
+    Action = "sts:AssumeRoleWithWebIdentity"
+    Condition = {
+      StringEquals = {
+        "${var.oidc_condition_key}:sub" = var.oidc_subjects
+        "${var.oidc_condition_key}:aud" = "sts.amazonaws.com"
+      }
+    }
+  }]
 
-  required_tag_keys = [
-    "Owner",
-    "CostCentre",
-    "Environment",
-    "Application",
-    "BusinessUnit",
-    "DataClassification",
-    "cost-center",
-    "owner",
-    "environment",
-    "business-platform",
-    "data-classification",
-    "service-class",
-  ]
+  assume_role_policy = jsonencode({
+    Version   = "2012-10-17"
+    Statement = concat([local.aws_trust_statement], local.oidc_trust_statements)
+  })
+}
 
-  # Values for mandatory tags are supplied and validated through var.tags.
-  # This explicit merge preserves any additional caller-supplied tags.
-  mandatory_tags = { for key in local.required_tag_keys : key => var.tags[key] }
-  resource_tags  = merge(var.tags, local.mandatory_tags)
+data "aws_iam_policy_document" "permissions" {
+  count = length(var.policy_statements) > 0 ? 1 : 0
+
+  dynamic "statement" {
+    for_each = var.policy_statements
+    content {
+      sid       = statement.value.sid
+      effect    = statement.value.effect
+      actions   = statement.value.actions
+      resources = statement.value.resources
+    }
+  }
 }
 
 resource "aws_iam_role" "this" {
-  name                 = local.role_name
-  path                 = "/nwd/${var.platform}/${local.environment_slug}/"
-  assume_role_policy   = var.assume_role_policy
+  name                 = local.name
+  assume_role_policy   = local.assume_role_policy
+  description          = var.description
+  max_session_duration = var.max_session_duration
   permissions_boundary = var.permissions_boundary_arn
-  max_session_duration = var.max_session_duration_seconds
-  force_detach_policies = true
-  tags                  = local.resource_tags
+  tags                 = var.tags
 }
 
-resource "aws_iam_policy" "this" {
-  name        = local.policy_name
-  path        = "/nwd/${var.platform}/${local.environment_slug}/"
-  description = var.policy_description
-  policy      = var.policy_document
-  tags        = local.resource_tags
-}
+resource "aws_iam_role_policy" "this" {
+  count = length(var.policy_statements) > 0 ? 1 : 0
 
-resource "aws_iam_role_policy_attachment" "this" {
-  role       = aws_iam_role.this.name
-  policy_arn = aws_iam_policy.this.arn
+  name   = "${local.name}-inline"
+  role   = aws_iam_role.this.id
+  policy = data.aws_iam_policy_document.permissions[0].json
 }

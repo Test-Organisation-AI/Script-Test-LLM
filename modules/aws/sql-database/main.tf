@@ -1,151 +1,181 @@
 data "aws_region" "current" {}
 
-data "aws_kms_key" "database" {
-  key_id = var.kms_key_id
+data "aws_vpc" "default" {
+  count   = (var.subnet_ids == null && var.db_subnet_group_name == null) || (var.security_group_ids == null && var.vpc_id == null) ? 1 : 0
+  default = true
+}
+
+data "aws_subnets" "default_vpc" {
+  count = var.subnet_ids == null && var.db_subnet_group_name == null ? 1 : 0
+
+  filter {
+    name   = "vpc-id"
+    values = [data.aws_vpc.default[0].id]
+  }
 }
 
 locals {
-  environment_slug = {
-    "Development"       = "development"
-    "Staging / UAT"     = "staging"
-    "Production"        = "production"
-    "Test"              = "test"
-    "Disaster recovery" = "dr"
-  }[var.environment]
+  required_tag_defaults = {
+    Owner              = "unassigned"
+    CostCentre         = "CC-1100"
+    Environment        = var.environment
+    Application        = "unassigned"
+    BusinessUnit       = "unassigned"
+    DataClassification = "Internal"
+    owner              = "unassigned"
+    cost-center        = "CC-1100"
+    environment        = var.environment
+    business-platform  = var.business_platform
+    data-classification = "Internal"
+    service-class      = var.service_class
+  }
 
-  db_identifier = lower("nwd-${var.platform}-${local.environment_slug}-${var.component}")
-  parameter_group_name = substr("${local.db_identifier}-pg", 0, 255)
+  tags = merge(local.required_tag_defaults, var.tags)
 
-  retention_days = {
-    Bronze = 7
-    Silver = 30
-    Gold   = 90
-  }[var.service_class]
+  environment_slug = lower(replace(var.environment, "/[^a-zA-Z0-9-]/", "-"))
+  database_identifier = substr(
+    lower(replace("${var.client_id}-${var.business_platform}-${local.environment_slug}-${var.component}", "/[^a-zA-Z0-9-]/", "-")),
+    0,
+    63
+  )
 
-  # RDS automated-backup retention is limited to 35 days. AWS Backup below
-  # provides the full service-class retention, including Gold's 90 days.
-  rds_pitr_retention_days = min(local.retention_days, 35)
+  effective_subnet_ids = var.subnet_ids != null ? var.subnet_ids : (
+    var.db_subnet_group_name == null ? data.aws_subnets.default_vpc[0].ids : []
+  )
+  effective_vpc_id = var.vpc_id != null ? var.vpc_id : (
+    length(data.aws_vpc.default) > 0 ? data.aws_vpc.default[0].id : null
+  )
+  effective_security_group_ids = var.security_group_ids != null ? var.security_group_ids : [aws_security_group.this[0].id]
+  effective_db_subnet_group_name = var.db_subnet_group_name != null ? var.db_subnet_group_name : aws_db_subnet_group.this[0].name
+  effective_kms_key_arn = var.kms_key_arn != null ? var.kms_key_arn : aws_kms_key.this[0].arn
+  backup_retention_days = var.service_class == "Gold" ? 90 : (var.service_class == "Silver" ? 30 : 7)
+}
 
-  mandatory_tags = { for key in [
-    "Owner", "CostCentre", "Environment", "Application", "BusinessUnit", "DataClassification",
-    "cost-center", "owner", "environment", "business-platform", "data-classification", "service-class"
-  ] : key => var.tags[key] }
+resource "aws_kms_key" "this" {
+  count                   = var.kms_key_arn == null ? 1 : 0
+  description             = "Customer-managed RDS encryption key for ${local.database_identifier}"
+  enable_key_rotation     = true
+  deletion_window_in_days = 30
+  tags                    = local.tags
+}
 
-  resource_tags = merge(var.tags, local.mandatory_tags)
+resource "aws_kms_alias" "this" {
+  count         = var.kms_key_arn == null ? 1 : 0
+  name          = "alias/${local.database_identifier}-rds"
+  target_key_id = aws_kms_key.this[0].key_id
+}
+
+resource "aws_db_subnet_group" "this" {
+  count      = var.db_subnet_group_name == null ? 1 : 0
+  name       = local.database_identifier
+  subnet_ids = local.effective_subnet_ids
+  tags       = local.tags
+
+  lifecycle {
+    precondition {
+      condition     = length(local.effective_subnet_ids) >= 2
+      error_message = "Provide at least two subnet IDs in distinct Availability Zones, or use the default VPC subnet fallback."
+    }
+  }
+}
+
+resource "aws_security_group" "this" {
+  count       = var.security_group_ids == null ? 1 : 0
+  name        = "${local.database_identifier}-db"
+  description = "Fail-closed security group for the RDS database; no inbound rules are created."
+  vpc_id      = local.effective_vpc_id
+  tags        = local.tags
+
+  egress {
+    description = "Allow response and required outbound traffic"
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  lifecycle {
+    precondition {
+      condition     = local.effective_vpc_id != null
+      error_message = "Set vpc_id or provide security_group_ids when the default VPC is unavailable."
+    }
+  }
 }
 
 resource "aws_db_parameter_group" "this" {
-  name        = local.parameter_group_name
-  family      = "postgres${split(".", var.engine_version)[0]}"
-  description = "TLS enforcement and audit logging for ${local.db_identifier}"
+  name        = "${local.database_identifier}-pg16"
+  family      = "postgres16"
+  description = "TLS and database connection logging settings for ${local.database_identifier}"
+  tags        = local.tags
 
   parameter {
     name         = "rds.force_ssl"
     value        = "1"
-    apply_method = "pending-reboot"
-  }
-
-  parameter {
-    name         = "shared_preload_libraries"
-    value        = "pgaudit"
-    apply_method = "pending-reboot"
-  }
-
-  parameter {
-    name         = "pgaudit.log"
-    value        = "all"
     apply_method = "immediate"
   }
 
-  tags = local.resource_tags
+  parameter {
+    name         = "log_connections"
+    value        = "1"
+    apply_method = "immediate"
+  }
+
+  parameter {
+    name         = "log_disconnections"
+    value        = "1"
+    apply_method = "immediate"
+  }
+
+  parameter {
+    name         = "log_statement"
+    value        = "ddl"
+    apply_method = "immediate"
+  }
 }
 
 resource "aws_cloudwatch_log_group" "postgresql" {
-  name              = "/aws/rds/instance/${local.db_identifier}/postgresql"
+  name              = "/aws/rds/instance/${local.database_identifier}/postgresql"
   retention_in_days = 90
-  kms_key_id        = data.aws_kms_key.database.arn
-  tags              = local.resource_tags
+  kms_key_id        = local.effective_kms_key_arn
+  tags              = local.tags
 }
 
 resource "aws_db_instance" "this" {
-  identifier     = local.db_identifier
-  engine         = "postgres"
-  engine_version = var.engine_version
-  instance_class = var.instance_class
-
-  db_name  = var.database_name
-  username = var.master_username
-
-  # RDS generates and manages the master password in Secrets Manager.
+  identifier                  = local.database_identifier
+  engine                      = "postgres"
+  engine_version              = "16"
+  instance_class              = var.instance_class
+  allocated_storage           = var.allocated_storage
+  max_allocated_storage       = var.max_allocated_storage
+  storage_type                = "gp3"
+  storage_encrypted           = true
+  kms_key_id                  = local.effective_kms_key_arn
+  db_name                     = var.database_name
+  username                    = var.master_username
   manage_master_user_password = true
+
   iam_database_authentication_enabled = true
+  publicly_accessible                 = false
+  multi_az                            = var.service_class != "Bronze"
+  deletion_protection                 = var.environment == "Production"
+  backup_retention_period             = local.backup_retention_days
+  copy_tags_to_snapshot               = true
+  enabled_cloudwatch_logs_exports     = ["postgresql", "upgrade"]
+  auto_minor_version_upgrade          = true
+  apply_immediately                  = false
+  skip_final_snapshot                = false
+  final_snapshot_identifier          = "${local.database_identifier}-final"
 
-  allocated_storage     = var.allocated_storage_gib
-  max_allocated_storage = var.max_allocated_storage_gib
-  storage_type          = "gp3"
-  storage_encrypted     = true
-  kms_key_id            = data.aws_kms_key.database.arn
+  db_subnet_group_name   = local.effective_db_subnet_group_name
+  vpc_security_group_ids = local.effective_security_group_ids
+  parameter_group_name   = aws_db_parameter_group.this.name
 
-  db_subnet_group_name   = var.db_subnet_group_name
-  vpc_security_group_ids = var.vpc_security_group_ids
-  publicly_accessible    = false
-
-  multi_az               = var.service_class == "Gold"
-  backup_retention_period = local.rds_pitr_retention_days
-  backup_window           = var.backup_window
-  maintenance_window      = var.maintenance_window
-  copy_tags_to_snapshot   = true
-
-  deletion_protection = var.environment == "Production"
-  skip_final_snapshot = false
-  final_snapshot_identifier = "${local.db_identifier}-final"
-
-  auto_minor_version_upgrade = true
-  apply_immediately          = false
-  parameter_group_name       = aws_db_parameter_group.this.name
-  enabled_cloudwatch_logs_exports = ["postgresql"]
-
-  tags = local.resource_tags
+  tags = local.tags
 
   lifecycle {
     precondition {
       condition     = data.aws_region.current.name == var.region
-      error_message = "The caller's AWS provider region must match var.region."
+      error_message = "The caller-configured AWS provider region must match var.region."
     }
   }
-
-  depends_on = [aws_cloudwatch_log_group.postgresql]
-}
-
-resource "aws_backup_plan" "this" {
-  name = "${local.db_identifier}-backup"
-
-  rule {
-    rule_name         = "${var.service_class}-daily"
-    target_vault_name = var.backup_vault_name
-    schedule          = var.backup_schedule
-    start_window      = 60
-    completion_window = 180
-
-    lifecycle {
-      delete_after = local.retention_days
-    }
-
-    copy_action {
-      destination_vault_arn = var.immutable_backup_vault_arn
-      lifecycle {
-        delete_after = local.retention_days
-      }
-    }
-  }
-
-  tags = local.resource_tags
-}
-
-resource "aws_backup_selection" "this" {
-  name         = "${local.db_identifier}-selection"
-  plan_id      = aws_backup_plan.this.id
-  iam_role_arn = var.backup_role_arn
-
-  resources = [aws_db_instance.this.arn]
 }

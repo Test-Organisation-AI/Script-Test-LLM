@@ -1,23 +1,23 @@
 # portal.dconf/v1: inputs for regulated-vm-workload (regulated-vm-workload configuration), written by the Self-Service Portal.
-# The Terraform code is https://github.com/Test-Organisation-AI/Script-Test-LLM.git//stacks/aws/regulated-vm-workload at 8689666c0ea1; this file only sets its inputs.
+# The Terraform code is https://github.com/Test-Organisation-AI/Script-Test-LLM.git//stacks/aws/regulated-vm-workload at 5dd262c81dfc; this file only sets its inputs.
 # Deploy from the portal: it checks these values against your Cloud Admin's settings. Hand edits skip that check.
 
 [deployment]
 schema = "portal.dconf/v1"
 name = "regulated-vm-workload-configuration-cfg-0002"
 environment = "Test"
-portal_deployment = "DEP-0018"
+portal_deployment = "DEP-0019"
 configuration = "CFG-0002"
 item = "regulated-vm-workload"
 landing_zone = "test-pii"
 data_classification = "PII"
 requested_by = "aisha.rahman@acmebank.com"
-requested_at = "2026-12-15T05:22:06+00:00"
+requested_at = "2026-12-15T05:26:04+00:00"
 
 [module]
 repository = "https://github.com/Test-Organisation-AI/Script-Test-LLM.git"
 path = "stacks/aws/regulated-vm-workload"
-ref = "8689666c0ea1b3ae30e8b7be7fb16bb53e4daefa"
+ref = "5dd262c81dfcbe38c4b2e5cfa3fce0097013c78c"
 
 [target]
 provider = "AWS"

@@ -91,7 +91,7 @@ resource "aws_iam_role" "this" {
     }]
   })
 
-  tags = local.effective_tags
+  tags = local.iam_tags
 }
 
 resource "aws_iam_role_policy_attachment" "ssm_core" {
@@ -104,7 +104,7 @@ resource "aws_iam_instance_profile" "this" {
   count = var.instance_profile_name == null ? 1 : 0
   name  = "${local.resource_name}-profile"
   role  = aws_iam_role.this[0].name
-  tags  = local.effective_tags
+  tags  = local.iam_tags
 }
 
 resource "aws_cloudwatch_log_group" "sessions" {
@@ -167,4 +167,10 @@ resource "aws_instance" "this" {
       error_message = "The selected VPC must have a private subnet, or subnet_ids must be supplied."
     }
   }
+}
+
+locals {
+  # IAM tag keys are case-insensitive: Owner and owner are one key there, and IAM rejects the pair. IAM resources get
+  # one spelling of each key, the first in sort order (the organisation's CamelCase key). Other resources keep both.
+  iam_tags = { for k, v in local.effective_tags : k => v if [for other in keys(local.effective_tags) : other if lower(other) == lower(k)][0] == k }
 }

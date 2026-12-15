@@ -98,7 +98,7 @@ resource "aws_iam_role" "instance" {
       Action    = "sts:AssumeRole"
     }]
   })
-  tags = local.resource_tags
+  tags = local.iam_tags
 }
 
 resource "aws_iam_role_policy_attachment" "ssm_core" {
@@ -109,7 +109,7 @@ resource "aws_iam_role_policy_attachment" "ssm_core" {
 resource "aws_iam_instance_profile" "this" {
   name = "${local.name}-instance"
   role = aws_iam_role.instance.name
-  tags = local.resource_tags
+  tags = local.iam_tags
 }
 
 resource "aws_instance" "this" {
@@ -153,4 +153,10 @@ resource "aws_instance" "this" {
       error_message = "Supply subnet_id or deploy into an AWS account with a default VPC containing a subnet."
     }
   }
+}
+
+locals {
+  # IAM tag keys are case-insensitive: Owner and owner are one key there, and IAM rejects the pair. IAM resources get
+  # one spelling of each key, the first in sort order (the organisation's CamelCase key). Other resources keep both.
+  iam_tags = { for k, v in local.resource_tags : k => v if [for other in keys(local.resource_tags) : other if lower(other) == lower(k)][0] == k }
 }

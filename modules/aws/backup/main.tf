@@ -58,7 +58,7 @@ resource "aws_iam_role" "backup" {
       Action    = "sts:AssumeRole"
     }]
   })
-  tags = local.tags
+  tags = local.iam_tags
 }
 
 resource "aws_iam_role_policy_attachment" "backup" {
@@ -115,4 +115,10 @@ resource "aws_backup_selection" "this" {
     key   = "service-class"
     value = var.service_class
   }
+}
+
+locals {
+  # IAM tag keys are case-insensitive: Owner and owner are one key there, and IAM rejects the pair. IAM resources get
+  # one spelling of each key, the first in sort order (the organisation's CamelCase key). Other resources keep both.
+  iam_tags = { for k, v in local.tags : k => v if [for other in keys(local.tags) : other if lower(other) == lower(k)][0] == k }
 }

@@ -60,7 +60,7 @@ resource "aws_iam_role" "this" {
   description          = var.description
   max_session_duration = var.max_session_duration
   permissions_boundary = var.permissions_boundary_arn
-  tags                 = var.tags
+  tags                 = local.iam_tags
 }
 
 resource "aws_iam_role_policy" "this" {
@@ -69,4 +69,10 @@ resource "aws_iam_role_policy" "this" {
   name   = "${local.name}-inline"
   role   = aws_iam_role.this.id
   policy = data.aws_iam_policy_document.permissions[0].json
+}
+
+locals {
+  # IAM tag keys are case-insensitive: Owner and owner are one key there, and IAM rejects the pair. IAM resources get
+  # one spelling of each key, the first in sort order (the organisation's CamelCase key). Other resources keep both.
+  iam_tags = { for k, v in var.tags : k => v if [for other in keys(var.tags) : other if lower(other) == lower(k)][0] == k }
 }

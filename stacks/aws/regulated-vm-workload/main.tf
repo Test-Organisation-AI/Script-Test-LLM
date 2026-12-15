@@ -39,7 +39,8 @@ module "key_vault" {
   environment       = local.environment_title
   component         = "${var.name_prefix}-key-vault"
   service_class     = var.service_class
-  tags              = var.tags
+  # key-vault takes the title-case environment and requires both environment tags to equal it.
+  tags              = merge(var.tags, { Environment = local.environment_title, environment = local.environment_title })
 }
 
 module "vm" {
@@ -70,7 +71,8 @@ module "monitoring" {
   environment      = local.environment_title
   component        = "${var.name_prefix}-monitoring"
   service_class    = var.service_class
-  kms_key_arn      = module.key_vault.kms_key_arn
+  # No kms_key_arn: monitoring creates its own key, with a policy CloudWatch Logs and alarms can use. A key ARN
+  # from another module is unknown until apply, so it cannot decide the key's count at plan time.
   alarm_topic_arn  = var.alarm_topic_arn
   tags             = var.tags
 }

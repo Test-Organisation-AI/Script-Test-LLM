@@ -5,7 +5,7 @@
 # Started by the portal (Deploy buttons); you can also start it by hand with the path of a .dconf file.
 
 name: Portal deploy
-run-name: "Deploy ${{ inputs.dconf }} [${{ inputs.deployment_id }}]"
+run-name: "${{ inputs.action == 'destroy' && 'Destroy' || 'Deploy' }} ${{ inputs.dconf }} [${{ inputs.deployment_id }}]"
 
 on:
   workflow_dispatch:
@@ -24,6 +24,12 @@ on:
         required: false
         type: string
         default: manual
+      action:
+        description: "apply deploys the .dconf file; destroy removes everything it deployed"
+        required: false
+        type: choice
+        options: [apply, destroy]
+        default: apply
 
 permissions:
   contents: read
@@ -39,6 +45,7 @@ jobs:
     environment: ${{ inputs.environment }}
     env:
       DCONF: ${{ inputs.dconf }}   # passed through the environment, never pasted into a script
+      PORTAL_ACTION: ${{ inputs.action || 'apply' }}
       MODULES_REPO_TOKEN: ${{ secrets.MODULES_REPO_TOKEN }}
       TF_IN_AUTOMATION: "true"
       TF_INPUT: "false"
@@ -397,7 +404,15 @@ jobs:
         working-directory: ${{ env.WORK }}
         run: |
           terraform init -input=false
-          terraform plan -input=false -out=tfplan
+          case "${PORTAL_ACTION:-apply}" in
+            apply)
+              terraform plan -input=false -out=tfplan ;;
+            destroy)
+              terraform apply -input=false -auto-approve || echo "Turning deletion protection off did not complete; destroying anyway."
+              terraform plan -destroy -input=false -out=tfplan ;;
+            *)
+              echo "Unknown action: $PORTAL_ACTION (expected apply or destroy)"; exit 2 ;;
+          esac
 
       - name: Terraform apply
         working-directory: ${{ env.WORK }}

@@ -6,13 +6,13 @@
 schema = "portal.dconf/v1"
 name = "regulated-vm-workload-configuration-cfg-0002"
 environment = "Test"
-portal_deployment = "DEP-0011"
+portal_deployment = "DEP-0012"
 configuration = "CFG-0002"
 item = "regulated-vm-workload"
 landing_zone = "test-pii"
 data_classification = "PII"
 requested_by = "aisha.rahman@acmebank.com"
-requested_at = "2026-12-14T18:43:27+00:00"
+requested_at = "2026-12-15T04:04:52+00:00"
 
 [module]
 repository = "https://github.com/Test-Organisation-AI/Script-Test-LLM.git"

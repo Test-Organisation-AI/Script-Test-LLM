@@ -1,23 +1,23 @@
 # portal.dconf/v1: inputs for regulated-vm-workload (regulated-vm-workload configuration), written by the Self-Service Portal.
-# The Terraform code is https://github.com/Test-Organisation-AI/Script-Test-LLM.git//stacks/aws/regulated-vm-workload at 5dd262c81dfc; this file only sets its inputs.
+# The Terraform code is https://github.com/Test-Organisation-AI/Script-Test-LLM.git//stacks/aws/regulated-vm-workload at d66e8f62ffd1; this file only sets its inputs.
 # Deploy from the portal: it checks these values against your Cloud Admin's settings. Hand edits skip that check.
 
 [deployment]
 schema = "portal.dconf/v1"
 name = "regulated-vm-workload-configuration-cfg-0002"
 environment = "Test"
-portal_deployment = "DEP-0019"
+portal_deployment = "DEP-0020"
 configuration = "CFG-0002"
 item = "regulated-vm-workload"
 landing_zone = "test-pii"
 data_classification = "PII"
 requested_by = "aisha.rahman@acmebank.com"
-requested_at = "2026-12-15T05:26:04+00:00"
+requested_at = "2026-12-15T10:18:45+00:00"
 
 [module]
 repository = "https://github.com/Test-Organisation-AI/Script-Test-LLM.git"
 path = "stacks/aws/regulated-vm-workload"
-ref = "5dd262c81dfcbe38c4b2e5cfa3fce0097013c78c"
+ref = "d66e8f62ffd14d62d6a51a5bb154128ebc49776b"
 
 [target]
 provider = "AWS"
@@ -58,4 +58,4 @@ oidc_condition_key = "token.actions.githubusercontent.com"
 # your Cloud Admin's default
 backup_schedule = "cron(0 5 * * ? *)"
 # your Cloud Admin's tags, the landing zone's and the portal's
-tags = {"ManagedBy": "self-service-portal", "Application": "I-need-to-deploy-a-simple-three-tier-web-ui-and-its-cost-has", "Environment": "development", "DataClassification": "PII", "Owner": "unassigned", "CostCentre": "CC-1300", "BusinessUnit": "unassigned", "owner": "unassigned", "cost-center": "CC-1300", "environment": "development", "business-platform": "ent", "data-classification": "PII", "service-class": "Silver"}
+tags = {"ManagedBy": "self-service-portal", "Application": "I-want-to-create-a-web-application-for-a-customer-service-po", "Environment": "development", "DataClassification": "PII", "Owner": "unassigned", "CostCentre": "CC-1300", "BusinessUnit": "unassigned", "owner": "unassigned", "cost-center": "CC-1300", "environment": "development", "business-platform": "ent", "data-classification": "PII", "service-class": "Silver"}

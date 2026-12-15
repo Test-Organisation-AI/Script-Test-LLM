@@ -15,7 +15,7 @@ module "workload_role" {
   business_platform = "fin"
   environment       = "production"
   component         = "payments-api"
-  region            = "eu-west-1"
+  region            = "eu-west-2"
 
   # Supply an approved, existing principal. For pipeline federation, instead
   # supply the existing OIDC provider ARN and exact approved subject claims.
@@ -50,7 +50,7 @@ The caller configures the AWS provider and its authentication. Do not put creden
 
 | Name | Default | Description |
 |---|---|---|
-| `region` | `eu-west-1` | Deployment context; validated against approved AWS locations. IAM is global. |
+| `region` | `eu-west-2` | Deployment context; validated against approved AWS locations. IAM is global. |
 | `business_platform` | `ent` | Approved platform ID: fin, hr, eng, mfg, ops, prc, cus, or ent. |
 | `environment` | `development` | Environment included in the role name; production requires Silver or Gold service class. |
 | `component` | `iam-role` | Role name component. |
@@ -75,7 +75,7 @@ Every input has a default. The default role is therefore creatable but not assum
 ## Rules and patterns
 
 - AWS role naming follows `nwd-<platform>-<env>[-<component>]`; the client identifier is `nwd`.
-- The region input is restricted to `eu-west-1` and `eu-central-1`. IAM is global, so this is a deployment-context validation, not a regional placement control.
+- The region input is restricted to `eu-west-2`, `eu-west-1` and `eu-central-1`. IAM is global, so this is a deployment-context validation, not a regional placement control.
 - Trust defaults to a non-functional condition, policies default to none, and wildcard action/resource grants are rejected. Use IAM Identity Center federated access, CyberArk/Entra PIM for privileged access, and OIDC workload federation rather than static keys.
 - Organisation tags (`Owner`, `CostCentre`, `Environment`, `Application`, `BusinessUnit`, `DataClassification`) and client tags (`owner`, `cost-center`, `environment`, `business-platform`, `data-classification`, `service-class`) are required. Both cost-center forms are validated against the approved platform cost centers. Production tags must use Silver or Gold. The two tag-key conventions are preserved because the client and organisation inputs specify different spellings.
 - Service class tags are metadata for the estate's backup policies; this IAM module does not create backup plans, retention, vaults, or deletion protection. IAM roles do not provide zone redundancy or resource deletion protection.

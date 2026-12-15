@@ -8,7 +8,7 @@ Creates a dedicated AWS KMS customer-managed key and a Secrets Manager secret co
 module "application_secret" {
   source = "<approved-private-module-registry-source>"
 
-  region            = "eu-west-1"
+  region            = "eu-west-2"
   business_platform = "ent"
   environment       = "Development"
   component         = "payments-api"
@@ -35,14 +35,14 @@ module "application_secret" {
 
 | Name | Default | Description |
 |---|---|---|
-| `region` | `eu-west-1` | Approved AWS region. The caller's AWS provider region must match. |
+| `region` | `eu-west-2` | Approved AWS region. The caller's AWS provider region must match. |
 | `business_platform` | `ent` | Platform code: `fin`, `hr`, `eng`, `mfg`, `ops`, `prc`, `cus`, or `ent`. |
 | `environment` | `Development` | Approved environment. |
 | `component` | `key-vault` | Lowercase component in the resource name. |
 | `service_class` | `Silver` | `Bronze`, `Silver`, or `Gold`; production permits only Silver or Gold. |
 | `tags` | Required keys with defaults | Tags map. All listed organisation and client tag keys must be present and consistent. Cost centre must be an approved platform cost centre. |
 
-The generated name follows `nwd-<platform>-<env>[-<component>]`, with environment slugs `dev`, `uat`, `prod`, `test`, and `dr`. The default region is `eu-west-1`; variable validation allows only `eu-west-1` and `eu-central-1`, and a resource precondition checks that the caller's configured provider region matches.
+The generated name follows `nwd-<platform>-<env>[-<component>]`, with environment slugs `dev`, `uat`, `prod`, `test`, and `dr`. The default region is `eu-west-2`; variable validation allows only `eu-west-2`, `eu-west-1` and `eu-central-1`, and a resource precondition checks that the caller's configured provider region matches.
 
 ## Defaults and integration
 

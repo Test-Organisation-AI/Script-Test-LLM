@@ -1,22 +1,22 @@
 variable "region" {
   description = "AWS provider region for the caller; restricted to the client's approved AWS locations. Configure the AWS provider with the same value."
   type        = string
-  default     = "eu-west-1"
+  default     = "eu-west-2"
 
   validation {
-    condition     = contains(["eu-west-1", "eu-central-1"], var.region)
-    error_message = "region must be eu-west-1 or eu-central-1, as approved for this AWS estate."
+    condition     = contains(["eu-west-2", "eu-west-1", "eu-central-1"], var.region)
+    error_message = "region must be eu-west-2, eu-west-1 or eu-central-1, as approved for this AWS estate."
   }
 }
 
 variable "approved_regions" {
   description = "Regions permitted by the attached Organizations SCP. Keep this aligned with the client's approved AWS locations."
   type        = list(string)
-  default     = ["eu-west-1", "eu-central-1"]
+  default     = ["eu-west-2", "eu-west-1", "eu-central-1"]
 
   validation {
-    condition     = length(var.approved_regions) > 0 && alltrue([for r in var.approved_regions : contains(["eu-west-1", "eu-central-1"], r)])
-    error_message = "approved_regions must contain one or more of eu-west-1 and eu-central-1 only."
+    condition     = length(var.approved_regions) > 0 && alltrue([for r in var.approved_regions : contains(["eu-west-2", "eu-west-1", "eu-central-1"], r)])
+    error_message = "approved_regions must contain one or more of eu-west-2, eu-west-1 and eu-central-1 only."
   }
 }
 

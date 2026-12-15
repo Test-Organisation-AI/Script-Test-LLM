@@ -8,7 +8,7 @@ Creates an AWS Application Load Balancer, an associated security group, and an H
 module "application_load_balancer" {
   source = "<private-module-registry>/aws/load-balancer"
 
-  region       = "eu-west-1"
+  region       = "eu-west-2"
   platform     = "fin"
   environment  = "production"
   component    = "payments"
@@ -42,7 +42,7 @@ module "application_load_balancer" {
 
 | Name | Default | Description |
 | --- | --- | --- |
-| `region` | `eu-west-1` | Must be `eu-west-1` or `eu-central-1` and match the configured AWS provider. |
+| `region` | `eu-west-2` | Must be `eu-west-2`, `eu-west-1` or `eu-central-1` and match the configured AWS provider. |
 | `platform` | `ent` | Approved platform short name used in resource naming. |
 | `environment` | `development` | `production`, `staging`, `development`, `test`, or `dr`. |
 | `component` | `lb` | Name component appended to `nwd-<platform>-<environment>-<component>`. |
@@ -68,7 +68,7 @@ module "application_load_balancer" {
 
 ## Rules and patterns applied
 
-- The approved AWS locations are limited to `eu-west-1` and `eu-central-1`; the caller must configure the AWS provider for the same region. This implements `LOC-AWS` and the residency decision in `CLI-021` / `CTL-DAT-001` for this resource. Personal-data processing and any data release still require application-level controls.
+- The approved AWS locations are limited to `eu-west-2`, `eu-west-1` and `eu-central-1`; the caller must configure the AWS provider for the same region. This implements `LOC-AWS` and the residency decision in `CLI-021` / `CTL-DAT-001` for this resource. Personal-data processing and any data release still require application-level controls.
 - The resource name uses the `nwd-<platform>-<environment>[-<component>]` convention and carries the mandatory organization and client financial tags. The cost-center is checked against the approved platform values. Production service class is constrained to Silver or Gold.
 - Ingress is internal by default. Public ingress requires a supplied enterprise WAF ACL. TLS 1.2 or newer is enforced for HTTPS listener and target traffic; the certificate is supplied through ACM. The module does not create or manage certificates or KMS keys.
 - The service class controls deletion protection; multi-AZ operation is enforced by requiring at least two subnets and cross-zone balancing is enabled. This load balancer does not itself create backup plans; use the existing backup module and service-class backup policies for workload data.

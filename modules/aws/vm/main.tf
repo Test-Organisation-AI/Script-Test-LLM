@@ -16,7 +16,7 @@ data "aws_ssm_parameter" "al2023_ami" {
 }
 
 locals {
-  approved_regions = ["eu-west-1", "eu-central-1"]
+  approved_regions = ["eu-west-2", "eu-west-1", "eu-central-1"]
   vpc_id           = var.vpc_id != null ? var.vpc_id : data.aws_vpc.default.id
   subnet_id        = var.subnet_id != null ? var.subnet_id : data.aws_subnets.default_vpc.ids[0]
   ami_id           = var.ami_id != null ? var.ami_id : data.aws_ssm_parameter.al2023_ami.value

@@ -19,7 +19,7 @@ The organisation already lists `modules/aws/bastion`. Review and reuse that modu
 
 ## Residency and service class
 
-`region` is restricted to `eu-west-1` (Ireland) and `eu-central-1` (Frankfurt), matching ACME Bank's approved AWS locations and its data-residency requirement. Terraform does not select a region through this input: the caller must configure the AWS provider for the same approved region. The host is placed in the VPC/subnet selected by the caller or private-subnet fallback.
+`region` is restricted to `eu-west-2` (London), `eu-west-1` (Ireland) and `eu-central-1` (Frankfurt), matching ACME Bank's approved AWS locations and its data-residency requirement. Terraform does not select a region through this input: the caller must configure the AWS provider for the same approved region. The host is placed in the VPC/subnet selected by the caller or private-subnet fallback.
 
 Service class defaults to Silver. Production is limited to Silver or Gold. `backup_retention_days` outputs 7, 30, or 90 days for Bronze, Silver, or Gold respectively, for use by the existing AWS Backup policy/module. This host is treated as rebuildable and this module does not attach a backup plan. Silver/Gold API termination protection is enabled; this can require an explicit protection change before planned destruction. The deployment is a single EC2 instance in one subnet, not a multi-AZ fleet; it does not satisfy a zone-redundancy requirement by itself.
 
@@ -39,7 +39,7 @@ Service class defaults to Silver. Production is limited to Silver or Gold. `back
 | `platform` | `ops` | Approved business-platform identifier. |
 | `environment` | `development` | Environment name; production requires Silver or Gold. |
 | `component` | `bastion` | Name component appended to the resource name. |
-| `region` | `eu-west-1` | Approved AWS region; caller provider must match. |
+| `region` | `eu-west-2` | Approved AWS region; caller provider must match. |
 | `vpc_id` | `null` | VPC ID; null looks up the default VPC. |
 | `subnet_ids` | `null` | Private subnets; null discovers `Tier=Private` subnets. |
 | `instance_profile_name` | `null` | Existing profile; null creates an SSM-enabled profile. |
@@ -64,7 +64,7 @@ The implementation enforces approved AWS regions, production service-class const
 module "bastion" {
   source = "./modules/aws/bastion-reference"
 
-  region                 = "eu-west-1"
+  region                 = "eu-west-2"
   platform               = "fin"
   environment            = "production"
   vpc_id                 = var.spoke_vpc_id

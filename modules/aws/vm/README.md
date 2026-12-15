@@ -4,13 +4,13 @@ Creates a single EC2 instance with an encrypted gp3 root volume, customer-manage
 
 ## Naming and location
 
-The generated name follows `nwd-<platform>-<env>[-<component>]` using the approved platform short code, environment and component inputs. The default region is `eu-west-1`; only `eu-west-1` and `eu-central-1` are accepted. Set the caller's AWS provider region to the same value. This enforces the organisation's EU location decision for AWS; it does not place or manage the AWS account in a landing-zone OU.
+The generated name follows `nwd-<platform>-<env>[-<component>]` using the approved platform short code, environment and component inputs. The default region is `eu-west-2`; only `eu-west-2`, `eu-west-1` and `eu-central-1` are accepted. Set the caller's AWS provider region to the same value. This enforces the organisation's EU location decision for AWS; it does not place or manage the AWS account in a landing-zone OU.
 
 ## Inputs
 
 | Input | Default | Purpose |
 |---|---|---|
-| `region` | `eu-west-1` | Approved AWS region; must match the caller-configured provider. |
+| `region` | `eu-west-2` | Approved AWS region; must match the caller-configured provider. |
 | `business_platform` | `ent` | Approved platform code used for naming. |
 | `environment` | `development` | Environment; production permits only Silver or Gold service class. |
 | `component` | `vm` | Name suffix. |
@@ -34,7 +34,7 @@ Every AWS-tagged resource receives organisation tags (`Owner`, `CostCentre`, `En
 
 ## Rules and controls applied
 
-- AWS location is restricted to `eu-west-1` / `eu-central-1`; provider-region mismatch fails a precondition.
+- AWS location is restricted to `eu-west-2` / `eu-west-1` / `eu-central-1`; provider-region mismatch fails a precondition.
 - Client-required tags and approved cost-centre values are validated. VM defaults to private addressing, no inbound security-group rules, and IMDSv2.
 - EBS is encrypted with a customer-managed key by default; the module enables automatic KMS key rotation. The EBS volume is deleted with the VM.
 - Production cannot select Bronze. Backup retention is surfaced for the existing backup module: Bronze 7 days, Silver 30 days, Gold 90 days.
@@ -48,7 +48,7 @@ Every AWS-tagged resource receives organisation tags (`Owner`, `CostCentre`, `En
 module "vm" {
   source = "../../modules/aws/vm"
 
-  region           = "eu-west-1"
+  region           = "eu-west-2"
   business_platform = "fin"
   environment      = "development"
   component        = "ledger-worker"

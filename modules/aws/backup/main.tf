@@ -10,7 +10,7 @@ locals {
   }[var.service_class]
 
   normalized_environment = lower(replace(var.environment, " / ", "-"))
-  resource_name           = substr(lower(regexreplace("nwd-${var.business_platform}-${local.normalized_environment}-backup", "[^a-zA-Z0-9-]", "-")), 0, 50)
+  resource_name           = substr(lower(replace("nwd-${var.business_platform}-${local.normalized_environment}-backup", "/[^a-zA-Z0-9-]/", "-")), 0, 50)
   tags = merge(var.tags, {
     "service-class" = var.service_class
   })

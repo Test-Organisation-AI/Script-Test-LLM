@@ -10,7 +10,7 @@ The workload must publish logs to the resulting log group and sanitize sensitive
 
 ## Naming, regions, tags, and security
 
-Names follow `nwd-<platform>-<env>[-<component>]`, using `client_id`, `platform`, `environment_code`, and `component`. The default AWS region is `eu-west-1`; `region` is restricted to `eu-west-1` and `eu-central-1` and checked against the region configured on the caller's AWS provider. This implements the AWS location mapping for the organisation's EU residency requirement. Set the provider region consistently; this module intentionally contains no provider block.
+Names follow `nwd-<platform>-<env>[-<component>]`, using `client_id`, `platform`, `environment_code`, and `component`. The default AWS region is `eu-west-2`; `region` is restricted to `eu-west-2`, `eu-west-1` and `eu-central-1` and checked against the region configured on the caller's AWS provider. This implements the AWS location mapping for the organisation's EU residency requirement. Set the provider region consistently; this module intentionally contains no provider block.
 
 The `tags` map must include the organisation keys `Owner`, `CostCentre`, `Environment`, `Application`, `BusinessUnit`, and `DataClassification`, plus the client-required keys `owner`, `cost-center`, `environment`, `business-platform`, `data-classification`, and `service-class`. `CostCentre` and `cost-center` are validated against approved FIN-PLATFORMS cost centers. Defaults include placeholders so the module can plan without inputs; replace `unassigned` values and ensure all values accurately describe the workload before production. The module adds a `Name` tag.
 
@@ -23,7 +23,7 @@ The alarm detects log events matching the literal `ERROR` pattern over a five-mi
 | Name | Default | Description |
 |---|---|---|
 | `client_id` | `nwd` | Approved client identifier; validated. |
-| `region` | `eu-west-1` | Approved AWS region; must match the configured provider region. |
+| `region` | `eu-west-2` | Approved AWS region; must match the configured provider region. |
 | `platform` | `ent` | Business platform code; validated against approved platform codes. |
 | `environment_code` | `dev` | Environment name component: `dev`, `stg`, `prod`, `test`, or `dr`. |
 | `environment` | `Development` | Environment tag value. |
@@ -57,7 +57,7 @@ Baseline pattern `PAT-042` is applied in a scoped form through CloudWatch log co
 module "application_monitoring" {
   source = "modules/aws/monitoring"
 
-  region           = "eu-west-1"
+  region           = "eu-west-2"
   platform         = "fin"
   environment      = "Production"
   environment_code = "prod"

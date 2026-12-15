@@ -15,7 +15,7 @@ The component interfaces supplied for this stack do not include an instance-ID i
 
 ## Inputs
 
-All inputs have defaults, so Terraform can be run without setting any input values. Important inputs include `region` (`eu-west-1`), `environment` (`development`), `business_platform` (`ent`), `service_class` (`Silver`), `instance_type` (`t3.small`), optional `ami_id`, `vpc_id`, and `subnet_id`, the backup schedule, and the shared `tags` map. Optional resource identifiers default to `null`; IAM trust principals and policy statements default to empty lists. Replace placeholder tag values and configure approved IAM trust before production use. The caller must configure the AWS provider for the same region as `var.region`.
+All inputs have defaults, so Terraform can be run without setting any input values. Important inputs include `region` (`eu-west-2`), `environment` (`development`), `business_platform` (`ent`), `service_class` (`Silver`), `instance_type` (`t3.small`), optional `ami_id`, `vpc_id`, and `subnet_id`, the backup schedule, and the shared `tags` map. Optional resource identifiers default to `null`; IAM trust principals and policy statements default to empty lists. Replace placeholder tag values and configure approved IAM trust before production use. The caller must configure the AWS provider for the same region as `var.region`.
 
 ## Outputs
 

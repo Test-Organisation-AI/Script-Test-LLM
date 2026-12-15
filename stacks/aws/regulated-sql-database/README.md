@@ -17,12 +17,12 @@ The component interfaces provided for this stack do not include a database ident
 
 ## Inputs
 
-All inputs have defaults, so the stack can be deployed without supplying Terraform variable values. The AWS provider must be configured by the caller and its region must match `region` (default `eu-west-1`).
+All inputs have defaults, so the stack can be deployed without supplying Terraform variable values. The AWS provider must be configured by the caller and its region must match `region` (default `eu-west-2`).
 
 | Input | Default | Purpose |
 | --- | --- | --- |
 | `name_prefix` | `regulated-sql` | Workload suffix used in component names. |
-| `region` | `eu-west-1` | Approved AWS region; also accepted: `eu-central-1`. |
+| `region` | `eu-west-2` | Approved AWS region; also accepted: `eu-west-1`, `eu-central-1`. |
 | `business_platform` | `fin` | Approved business-platform code. |
 | `environment` | `Development` | Workload environment. |
 | `service_class` | `Silver` | Database service class and backup retention tier. |

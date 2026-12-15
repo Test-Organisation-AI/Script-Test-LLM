@@ -8,13 +8,13 @@ The repository already lists `modules/aws/sql-database`. Reuse and review that m
 
 ## Usage
 
-The caller configures the AWS provider and its region. The configured provider region must match `region` and must be `eu-west-1` or `eu-central-1`.
+The caller configures the AWS provider and its region. The configured provider region must match `region` and must be `eu-west-2`, `eu-west-1` or `eu-central-1`.
 
 ```hcl
 module "sql_database" {
   source = "./modules/aws/sql-database"
 
-  region             = "eu-west-1"
+  region             = "eu-west-2"
   business_platform  = "fin"
   environment        = "Production"
   service_class      = "Gold"
@@ -46,7 +46,7 @@ The example's security group is an existing integration input; ensure it allows 
 
 | Name | Default | Description |
 |---|---|---|
-| `region` | `eu-west-1` | Approved AWS region; must match the caller-configured provider region. |
+| `region` | `eu-west-2` | Approved AWS region; must match the caller-configured provider region. |
 | `client_id` | `nwd` | Client identifier fixed by the naming rule. |
 | `business_platform` | `fin` | Approved platform code: `fin`, `hr`, `eng`, `mfg`, `ops`, `prc`, `cus`, or `ent`. |
 | `environment` | `Development` | Approved environment; Production gets deletion protection. |

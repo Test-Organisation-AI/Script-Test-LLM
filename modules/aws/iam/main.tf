@@ -1,7 +1,7 @@
 data "aws_caller_identity" "current" {}
 
 locals {
-  approved_regions = ["eu-west-1", "eu-central-1"]
+  approved_regions = ["eu-west-2", "eu-west-1", "eu-central-1"]
   name             = "nwd-${var.business_platform}-${var.environment}-${var.component}"
 
   # An unconfigured role remains assumable by no real principal.

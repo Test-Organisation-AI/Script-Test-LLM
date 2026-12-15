@@ -12,11 +12,11 @@ variable "client_id" {
 variable "region" {
   description = "AWS provider region. Must match the caller-configured AWS provider and an approved AWS location."
   type        = string
-  default     = "eu-west-1"
+  default     = "eu-west-2"
 
   validation {
-    condition     = contains(["eu-west-1", "eu-central-1"], var.region)
-    error_message = "region must be eu-west-1 or eu-central-1, the approved AWS locations."
+    condition     = contains(["eu-west-2", "eu-west-1", "eu-central-1"], var.region)
+    error_message = "region must be eu-west-2, eu-west-1 or eu-central-1, the approved AWS locations."
   }
 }
 

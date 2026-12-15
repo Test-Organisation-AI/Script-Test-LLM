@@ -2,7 +2,7 @@
 
 Creates an AWS Backup vault encrypted with a customer-managed AWS KMS key, a scheduled backup plan, a tag-based selection, and an AWS Backup service role. Vault retention is locked and retention follows the selected service class: Bronze is 7 days, Silver is 30 days, and Gold is 90 days. The default service class is Silver.
 
-The module uses the `nwd-<platform>-<env>-backup` naming convention and defaults to `eu-west-1`. Configure the caller's AWS provider for the same region as `var.region`; the module checks that the selected provider region matches. Approved regions are `eu-west-1` (Ireland) and `eu-central-1` (Frankfurt). Although the organisation lists EU and US as broad regions, the approved-location rule and personal-data residency control restrict this module to the listed EU AWS regions.
+The module uses the `nwd-<platform>-<env>-backup` naming convention and defaults to `eu-west-2`. Configure the caller's AWS provider for the same region as `var.region`; the module checks that the selected provider region matches. Approved regions are `eu-west-2` (London), `eu-west-1` (Ireland) and `eu-central-1` (Frankfurt). Although the organisation lists EU and US as broad regions, the approved-location rule and personal-data residency control restrict this module to the listed EU AWS regions.
 
 ## Usage
 
@@ -10,7 +10,7 @@ The module uses the `nwd-<platform>-<env>-backup` naming convention and defaults
 module "backup" {
   source = "./modules/aws/backup"
 
-  region           = "eu-west-1"
+  region           = "eu-west-2"
   business_platform = "fin"
   environment      = "Production"
   service_class    = "Gold"
@@ -42,7 +42,7 @@ The example ARN is illustrative only; replace it with the destination vault ARN.
 
 | Name | Default | Description |
 |---|---|---|
-| `region` | `eu-west-1` | Approved AWS region; must match the AWS provider region. |
+| `region` | `eu-west-2` | Approved AWS region; must match the AWS provider region. |
 | `business_platform` | `fin` | Approved platform code used in naming and tags. |
 | `environment` | `Development` | Organisation environment. Production accepts only Silver or Gold. |
 | `service_class` | `Silver` | Backup retention class: Bronze 7 days, Silver 30 days, Gold 90 days. |

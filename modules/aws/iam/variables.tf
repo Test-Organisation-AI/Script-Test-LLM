@@ -1,11 +1,11 @@
 variable "region" {
   description = "Approved AWS region used as the deployment context; IAM roles are global."
   type        = string
-  default     = "eu-west-1"
+  default     = "eu-west-2"
 
   validation {
-    condition     = contains(["eu-west-1", "eu-central-1"], var.region)
-    error_message = "region must be eu-west-1 or eu-central-1, the approved AWS locations."
+    condition     = contains(["eu-west-2", "eu-west-1", "eu-central-1"], var.region)
+    error_message = "region must be eu-west-2, eu-west-1 or eu-central-1, the approved AWS locations."
   }
 }
 

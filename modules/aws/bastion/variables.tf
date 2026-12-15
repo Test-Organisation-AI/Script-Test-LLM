@@ -40,11 +40,11 @@ variable "component" {
 variable "region" {
   description = "AWS region. Configure the caller's AWS provider for the same region."
   type        = string
-  default     = "eu-west-1"
+  default     = "eu-west-2"
 
   validation {
-    condition     = contains(["eu-west-1", "eu-central-1"], var.region)
-    error_message = "AWS deployments are restricted to eu-west-1 or eu-central-1."
+    condition     = contains(["eu-west-2", "eu-west-1", "eu-central-1"], var.region)
+    error_message = "AWS deployments are restricted to eu-west-2, eu-west-1 or eu-central-1."
   }
 }
 

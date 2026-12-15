@@ -58,10 +58,6 @@ resource "aws_kms_key" "this" {
       },
     ]
   })
-
-  lifecycle {
-    prevent_destroy = true
-  }
 }
 
 resource "aws_cloudwatch_log_group" "this" {
@@ -69,10 +65,6 @@ resource "aws_cloudwatch_log_group" "this" {
   retention_in_days = 90
   kms_key_id        = local.kms_key_arn
   tags              = local.tags
-
-  lifecycle {
-    prevent_destroy = true
-  }
 }
 
 resource "aws_cloudwatch_log_metric_filter" "errors" {

@@ -45,7 +45,8 @@ resource "aws_secretsmanager_secret" "this" {
   name                    = local.resource_name
   description             = "Secret container managed by Terraform; secret values are managed separately."
   kms_key_id              = aws_kms_key.this.arn
-  recovery_window_in_days = 30
+  # Outside Production a destroyed secret is deleted at once, so a redeploy can reuse its name.
+  recovery_window_in_days = var.environment == "Production" ? 30 : 0
   tags                    = local.tags
 
   lifecycle {

@@ -21,10 +21,6 @@ resource "aws_kms_key" "backup" {
   enable_key_rotation     = true
   deletion_window_in_days = 30
   tags                    = local.tags
-
-  lifecycle {
-    prevent_destroy = true
-  }
 }
 
 resource "aws_kms_alias" "backup" {
@@ -33,6 +29,8 @@ resource "aws_kms_alias" "backup" {
 }
 
 resource "aws_backup_vault" "this" {
+  # Outside Production a destroy also deletes the vault's recovery points (after the vault lock is removed).
+  force_destroy = var.environment != "Production"
   name        = local.resource_name
   kms_key_arn = aws_kms_key.backup.arn
   tags        = local.tags
@@ -42,10 +40,6 @@ resource "aws_backup_vault_lock_configuration" "this" {
   backup_vault_name   = aws_backup_vault.this.name
   min_retention_days  = local.retention_days
   max_retention_days  = 36500
-
-  lifecycle {
-    prevent_destroy = true
-  }
 }
 
 resource "aws_iam_role" "backup" {
